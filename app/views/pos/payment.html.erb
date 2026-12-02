@@ -1,42 +1,42 @@
-<div class="mx-auto w-full max-w-7xl h-[calc(100vh-100px)] flex gap-6 px-6 pb-6 pt-24">
+<div class="mx-auto w-full max-w-7xl h-full min-h-0 flex gap-5">
   <!-- Left Column: Order List -->
-  <div class="w-5/12 flex flex-col">
-     <div class="bg-white shadow-lg rounded-2xl overflow-hidden border border-gray-100 flex-grow flex flex-col h-full">
-       <div class="bg-gray-50 border-b border-gray-200 px-6 py-4 flex items-center gap-4 relative z-10">
+  <div class="w-5/12 flex flex-col h-full min-h-0">
+     <div class="bg-white shadow-lg rounded-2xl overflow-hidden border border-gray-100 flex-1 min-h-0 flex flex-col">
+       <div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex items-center gap-3 relative z-10 shrink-0">
           <%= link_to pos_path(@cash_register), class: "flex-shrink-0 p-2 -ml-2 rounded-full hover:bg-gray-200 text-gray-600 hover:text-gray-900 transition", title: "Zurück" do %>
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
               <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
             </svg>
           <% end %>
           <div class="flex-grow min-w-0">
-            <h2 class="text-xl font-bold text-gray-800 leading-tight">Bestellübersicht</h2>
+            <h2 class="text-lg font-bold text-gray-800 leading-tight">Bestellübersicht</h2>
             <% if @order.name.present? %>
               <div class="text-sm text-yellow-600 font-bold mt-0.5 truncate"><%= @order.name %></div>
             <% end %>
           </div>
        </div>
-       <div class="overflow-y-auto flex-grow">
+       <div class="overflow-y-auto flex-1 min-h-0">
           <table class="min-w-full divide-y divide-gray-200">
              <thead class="bg-gray-50 sticky top-0 z-0">
                <tr>
-                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Artikel</th>
-                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Menge</th>
-                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Gesamt</th>
+                 <th class="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Artikel</th>
+                 <th class="px-5 py-2.5 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Menge</th>
+                 <th class="px-5 py-2.5 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Gesamt</th>
                </tr>
              </thead>
              <tbody class="bg-white divide-y divide-gray-200">
                 <% @order_items.each do |item| %>
                   <tr>
-                    <td class="px-6 py-4">
+                    <td class="px-5 py-2.5">
                        <div class="text-sm font-medium text-gray-900"><%= item.article.name %></div>
                        <% if item.variant %>
                           <div class="text-xs text-gray-500"><%= item.variant.name %></div>
                        <% end %>
                     </td>
-                    <td class="px-6 py-4 text-right text-sm text-gray-500 font-medium whitespace-nowrap">
+                    <td class="px-5 py-2.5 text-right text-sm text-gray-500 font-medium whitespace-nowrap">
                        <%= item.quantity %>
                     </td>
-                    <td class="px-6 py-4 text-right text-sm font-bold text-gray-900 whitespace-nowrap">
+                    <td class="px-5 py-2.5 text-right text-sm font-bold text-gray-900 whitespace-nowrap">
                        <% if item.discount.to_f > 0 %>
                           <div class="text-xs text-gray-400 line-through"><%= number_to_currency((item.gross_price || (item.quantity * item.unit_price)), unit: '') %></div>
                           <%= number_to_currency(item.net_price, unit: '') %>
@@ -49,7 +49,7 @@
              </tbody>
           </table>
        </div>
-       <div class="bg-gray-50 border-t border-gray-200 px-6 py-4 flex justify-between items-center">
+       <div class="bg-gray-50 border-t border-gray-200 px-5 py-3 flex justify-between items-center shrink-0">
            <span class="font-bold text-gray-600">Artikel gesamt:</span>
            <span class="font-bold text-gray-900"><%= @order_items.sum(&:quantity) %></span>
        </div>
@@ -57,8 +57,8 @@
   </div>
 
   <!-- Right Column: Payment Controls -->
-  <div class="w-7/12 flex flex-col items-center justify-start">
-    <div class="bg-white shadow-lg rounded-2xl w-full max-w-2xl p-8 border border-gray-100">
+  <div class="w-7/12 flex flex-col h-full min-h-0 items-center justify-center">
+    <div class="bg-white shadow-lg rounded-2xl w-full max-w-2xl p-5 border border-gray-100 max-h-full overflow-y-auto">
     <div id="pos-flash-container" class="fixed z-50 flex flex-col gap-2" style="top: 4.5rem; left: 1.25rem;">
       <% if notice.present? %>
         <div id="notice" class="py-3 px-5 bg-green-100 border border-green-400 text-green-800 font-medium rounded-full shadow-lg flex items-center gap-2 cursor-pointer" style="transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;" onclick="dismissPosFlash(this)">
@@ -123,103 +123,104 @@
         });
       })();
     </script>
-    <h1 class="text-3xl font-bold text-[#2C2C2C] mb-8 text-center">Bezahlung</h1>
+    <h1 class="text-2xl font-bold text-[#2C2C2C] mb-3 text-center">Bezahlung</h1>
 
-    <div class="space-y-6">
+    <div class="space-y-3">
       <!-- Total Display -->
-      <div class="flex justify-between items-end border-b pb-4">
-        <span class="text-gray-500 font-medium text-lg">Zwischensumme</span>
-        <span class="text-3xl font-bold text-gray-800" id="subtotal_display" data-value="<%= @total %>"><%= number_to_currency(@total, unit: '') %></span>
+      <div class="flex justify-between items-baseline border-b pb-2.5">
+        <span class="text-gray-500 font-medium text-base">Zwischensumme</span>
+        <span class="text-2xl font-bold text-gray-800" id="subtotal_display" data-value="<%= @total %>"><%= number_to_currency(@total, unit: '') %></span>
       </div>
 
-      <!-- Discount Section -->
-      <% unless @order.order_items.any? { |i| i.discount.to_f > 0 } %>
-          <div class="bg-gray-50 p-3 rounded-lg flex items-center justify-between">
-            <div class="flex items-center gap-4">
-                <label class="font-medium text-gray-700">Rabatt</label>
-                <div class="w-32">
-                     <input type="number" id="discount_value" placeholder="0" class="focus:ring-[#FFD100] focus:border-[#FFD100] block w-full text-lg border border-gray-300 bg-white rounded-md p-2" value="0">
-                </div>
-                <div class="flex flex-col gap-1">
-                     <label class="inline-flex items-center cursor-pointer">
-                       <input type="radio" name="discount_type" value="fixed" checked class="form-radio text-[#FFD100] focus:ring-[#FFD100] h-4 w-4">
-                       <span class="ml-1 text-sm">CHF</span>
-                     </label>
-                     <label class="inline-flex items-center cursor-pointer">
-                       <input type="radio" name="discount_type" value="percent" class="form-radio text-[#FFD100] focus:ring-[#FFD100] h-4 w-4">
-                       <span class="ml-1 text-sm">%</span>
-                     </label>
-                </div>
+      <!-- Discount & Voucher Section -->
+      <div>
+        <% unless @order.order_items.any? { |i| i.discount.to_f > 0 } %>
+            <div class="bg-gray-50 px-3 py-2 rounded-lg flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                  <label class="font-medium text-sm text-gray-700">Rabatt</label>
+                  <div class="w-28">
+                       <input type="number" id="discount_value" placeholder="0" class="focus:ring-[#FFD100] focus:border-[#FFD100] block w-full text-base border border-gray-300 bg-white rounded-md px-2 py-1.5" value="0">
+                  </div>
+                  <div class="flex items-center gap-3">
+                       <label class="inline-flex items-center cursor-pointer">
+                         <input type="radio" name="discount_type" value="fixed" checked class="form-radio text-[#FFD100] focus:ring-[#FFD100] h-4 w-4">
+                         <span class="ml-1 text-sm">CHF</span>
+                       </label>
+                       <label class="inline-flex items-center cursor-pointer">
+                         <input type="radio" name="discount_type" value="percent" class="form-radio text-[#FFD100] focus:ring-[#FFD100] h-4 w-4">
+                         <span class="ml-1 text-sm">%</span>
+                       </label>
+                  </div>
+              </div>
+              
+              <div class="text-red-500 font-bold text-lg" id="discount_display">- 0.00</div>
             </div>
-            
-            <div class="text-red-500 font-bold text-xl" id="discount_display">- 0.00</div>
-          </div>
-      <% else %>
-          <div class="bg-blue-50 p-3 rounded-lg text-center text-blue-600 text-sm mb-4">
-             Artikelrabatte wurden angewendet. Globaler Rabatt deaktiviert.
-          </div>
-      <% end %>
-          
+        <% else %>
+            <div class="bg-blue-50 px-3 py-2 rounded-lg text-center text-blue-600 text-sm">
+               Artikelrabatte wurden angewendet. Globaler Rabatt deaktiviert.
+            </div>
+        <% end %>
 
-       <!-- Backed Discount Code Scan -->
-       <div class="text-right pt-2">
-        <a href="#" id="toggle_discount_code_btn" class="text-xs text-gray-500 hover:text-[#FFD100] transition" onclick="toggleDiscountCode(event)">+ Gutschein Code</a>
-      </div>
-      
-      <div id="discount_code_section" class="bg-gray-50 p-4 rounded-lg hidden transition-all duration-300 mt-2">
-         <label class="block text-sm font-medium text-gray-700 mb-1">Gutschein Betrag</label>
-         <div class="flex gap-2">
-             <input type="number" id="voucher_input" placeholder="Betrag..." class="focus:ring-[#FFD100] focus:border-[#FFD100] block w-full sm:text-sm border border-gray-300 bg-white rounded-md p-2">
-             <button type="button" onclick="redeemVoucher()" class="bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded text-gray-700 font-bold">Einlösen</button>
-         </div>
+         <!-- Backed Discount Code Scan -->
+         <div class="text-right mt-1.5">
+          <a href="#" id="toggle_discount_code_btn" class="text-xs text-gray-500 hover:text-[#FFD100] transition" onclick="toggleDiscountCode(event)">+ Gutschein Code</a>
+        </div>
+        
+        <div id="discount_code_section" class="bg-gray-50 px-3 py-2.5 rounded-lg hidden transition-all duration-300 mt-1.5">
+           <label class="block text-xs font-medium text-gray-700 mb-1">Gutschein Betrag</label>
+           <div class="flex gap-2">
+               <input type="number" id="voucher_input" placeholder="Betrag..." class="focus:ring-[#FFD100] focus:border-[#FFD100] block w-full sm:text-sm border border-gray-300 bg-white rounded-md px-2.5 py-1.5">
+               <button type="button" onclick="redeemVoucher()" class="bg-gray-200 hover:bg-gray-300 px-3 py-1.5 rounded text-sm text-gray-700 font-bold shrink-0">Einlösen</button>
+           </div>
+        </div>
       </div>
 
       <!-- Vouchers Display -->
-      <div class="flex justify-between items-end pb-2 text-gray-500 hidden" id="vouchers_summary_row">
-        <span class="font-medium">Gutscheine</span>
-        <span class="text-xl font-bold text-gray-800">- <span id="vouchers_display">0.00</span></span>
+      <div class="flex justify-between items-baseline text-gray-500 hidden" id="vouchers_summary_row">
+        <span class="font-medium text-sm">Gutscheine</span>
+        <span class="text-lg font-bold text-gray-800">- <span id="vouchers_display">0.00</span></span>
       </div>
 
 
 
       <!-- Trinkgeld Section -->
       <% if @tip_article %>
-      <div class="bg-gray-50 p-4 rounded-lg mb-4 border border-gray-200">
-         <div class="flex items-center justify-between mb-2">
-             <h3 class="font-bold text-gray-700">Trinkgeld</h3>
+      <div class="bg-gray-50 px-3 py-2.5 rounded-lg border border-gray-200">
+         <div class="flex items-center justify-between mb-1.5">
+             <h3 class="font-bold text-sm text-gray-700">Trinkgeld</h3>
          </div>
-         <div class="flex gap-4 items-end">
+         <div class="flex gap-3 items-end">
              <%= form_with url: save_free_price_item_pos_path(@cash_register), method: :post, id: "tip_form", class: "flex gap-2 items-end flex-grow" do |f| %>
                  <%= hidden_field_tag :article_id, @tip_article.id %>
                  <%= hidden_field_tag :return_to, 'payment' %>
                  <%= hidden_field_tag :section_id, params[:section_id] if params[:section_id] %>
                  
-                 <div class="w-1/3">
-                     <label class="block text-xs font-medium text-gray-500 mb-1">Betrag</label>
+                 <div class="w-1/2">
+                     <label class="block text-xs font-medium text-gray-500 mb-0.5">Betrag</label>
                      <div class="relative">
-                        <input type="number" name="price" id="tip_amount" step="0.05" class="w-full border border-gray-300 bg-white rounded p-2 focus:ring-[#FFD100] focus:border-[#FFD100]" placeholder="0.00">
-                        <span class="absolute right-8 top-2 text-gray-400 text-sm">CHF</span>
+                        <input type="number" name="price" id="tip_amount" step="0.05" class="w-full border border-gray-300 bg-white rounded px-2 py-1.5 text-sm focus:ring-[#FFD100] focus:border-[#FFD100]" placeholder="0.00">
+                        <span class="absolute right-7 top-1.5 text-gray-400 text-xs">CHF</span>
                      </div>
                  </div>
                  
-                 <button type="submit" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded border border-gray-300 h-[42px]">Hinzufügen</button>
+                 <button type="submit" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-1.5 px-3 text-sm rounded border border-gray-300">Hinzufügen</button>
              <% end %>
 
-             <div class="w-1/2 border-l pl-4 border-gray-300">
-                 <label class="block text-xs font-medium text-gray-500 mb-1">Aufrunden auf (Total)</label>
-                 <input type="number" id="tip_target_total" step="0.05" class="w-full border border-gray-300 bg-white rounded p-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Total...">
+             <div class="w-5/12 border-l pl-3 border-gray-300">
+                 <label class="block text-xs font-medium text-gray-500 mb-0.5">Aufrunden auf (Total)</label>
+                 <input type="number" id="tip_target_total" step="0.05" class="w-full border border-gray-300 bg-white rounded px-2 py-1.5 text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Total...">
              </div>
          </div>
       </div>
       <% end %>
 
-      <div class="flex justify-between items-end border-t pt-4">
-        <span class="text-gray-900 font-bold text-2xl">Total</span>
-        <span class="text-5xl font-bold text-[#2C2C2C]" id="final_total_display"><%= number_to_currency(@total, unit: '') %></span>
+      <div class="flex justify-between items-baseline border-t pt-2.5">
+        <span class="text-gray-900 font-bold text-xl">Total</span>
+        <span class="text-4xl font-bold text-[#2C2C2C]" id="final_total_display"><%= number_to_currency(@total, unit: '') %></span>
       </div>
 
       <!-- Payment Actions -->
-      <%= form_with url: process_payment_pos_path(@cash_register), method: :post, id: "payment_form", class: "space-y-4" do |form| %>
+      <%= form_with url: process_payment_pos_path(@cash_register), method: :post, id: "payment_form", class: "pt-1" do |form| %>
         <input type="hidden" name="discount_value" id="hidden_discount_value" value="0">
         <input type="hidden" name="discount_type" id="hidden_discount_type" value="fixed">
         <input type="hidden" name="payment_method" id="payment_method" value="">
@@ -227,37 +228,42 @@
         <input type="hidden" name="voucher_code" id="hidden_voucher_code" value="">
         <input type="hidden" name="voucher_amount" id="hidden_voucher_amount" value="0">
 
-        <div class="grid grid-cols-2 gap-4 mt-8">
+        <div class="grid grid-cols-2 gap-4">
            <!-- Barzahlung -->
-           <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 cursor-pointer hover:bg-yellow-100 transition" onclick="selectPayment('cash')">
-              <h3 class="font-bold text-lg text-yellow-900 mb-2 text-center">Barzahlung</h3>
-              <div class="space-y-2">
-                 <label class="block text-xs font-medium text-yellow-800">Gegeben</label>
-                 <input type="number" id="amount_tendered_input" step="0.01" class="w-full border border-yellow-300 rounded p-2 focus:ring-yellow-500 focus:border-yellow-500 bg-white" placeholder="Betrag...">
-                 <div class="flex justify-between text-sm font-bold text-yellow-900 pt-1">
-                    <span>Rückgeld:</span>
-                    <span id="change_display">0.00</span>
-                 </div>
+           <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-3.5 cursor-pointer hover:bg-yellow-100 transition flex flex-col justify-between" onclick="selectPayment('cash')">
+              <div>
+                <h3 class="font-bold text-base text-yellow-900 mb-1.5 text-center">Barzahlung</h3>
+                <div class="space-y-1.5">
+                   <label class="block text-xs font-medium text-yellow-800">Gegeben</label>
+                   <input type="number" id="amount_tendered_input" step="0.01" class="w-full border border-yellow-300 rounded px-2.5 py-1.5 text-sm focus:ring-yellow-500 focus:border-yellow-500 bg-white" placeholder="Betrag...">
+                   <div class="flex justify-between text-sm font-bold text-yellow-900 pt-0.5">
+                      <span>Rückgeld:</span>
+                      <span id="change_display">0.00</span>
+                   </div>
+                </div>
               </div>
-              <button type="button" id="cash_pay_btn" onclick="submitPayment('cash')" class="w-full mt-4 bg-[#FFD100] hover:bg-yellow-400 text-[#2C2C2C] font-bold py-3 rounded-lg shadow">Bar bezahlen</button>
+              <button type="button" id="cash_pay_btn" onclick="submitPayment('cash')" class="w-full mt-3 bg-[#FFD100] hover:bg-yellow-400 text-[#2C2C2C] font-bold py-2.5 rounded-lg shadow">Bar bezahlen</button>
            </div>
 
            <!-- Kartenzahlung -->
-           <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 cursor-pointer hover:bg-blue-100 transition flex flex-col justify-between" onclick="selectPayment('card')">
+           <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 cursor-pointer hover:bg-blue-100 transition flex flex-col justify-between" onclick="selectPayment('card')">
                <div>
-                  <h3 class="font-bold text-lg text-blue-900 mb-2 text-center">Kartenzahlung</h3>
-                  <div class="text-center text-blue-400">
-                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-16 h-16 mx-auto">
+                  <h3 class="font-bold text-base text-blue-900 mb-1.5 text-center">Kartenzahlung</h3>
+                  <div class="text-center text-blue-400 py-1">
+                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-12 h-12 mx-auto">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z" />
                      </svg>
                   </div>
                   <% if @cash_register.terminal_ip.present? %>
-                     <div class="text-xs text-blue-600 text-center mt-2">
+                     <div class="text-xs text-blue-600 text-center mt-1">
                         Terminal: <%= @cash_register.terminal_ip %>:<%= @cash_register.terminal_port || 4100 %>
                      </div>
                   <% end %>
                </div>
-               <button type="button" id="card_pay_btn" onclick="submitPayment('card')" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow">Karte bezahlen</button>
+               <button type="button" id="card_pay_btn" onclick="submitPayment('card')" class="w-full mt-3 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow">Karte bezahlen</button>
+               <% if @cash_register.terminal_ip.present? %>
+                 <button type="button" id="terminal_reprint_btn" onclick="reprintTerminalReceipt()" class="w-full mt-2 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 text-xs font-medium py-1.5 rounded-lg transition">Terminal entsperren (Bon nachdrucken)</button>
+               <% end %>
            </div>
         </div>
       <% end %>
@@ -769,6 +775,54 @@
       });
   }
   
+  window.reprintTerminalReceipt = function() {
+      const btn = document.getElementById('terminal_reprint_btn');
+      if (btn && btn.disabled) return;
+      if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Sende Beleg-Nachdruck...';
+          btn.classList.add('opacity-75', 'cursor-wait');
+      }
+
+      fetch("<%= reprint_terminal_pos_path(@cash_register) %>", {
+          method: 'POST',
+          headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': getCsrfToken()
+          },
+          body: JSON.stringify({}),
+          credentials: 'same-origin'
+      })
+      .then(async (response) => {
+          let data = {};
+          try {
+              data = await response.json();
+          } catch (_) {}
+          return { ok: response.ok, data };
+      })
+      .then(({ ok, data }) => {
+          if (btn) {
+              btn.disabled = false;
+              btn.textContent = 'Terminal entsperren (Bon nachdrucken)';
+              btn.classList.remove('opacity-75', 'cursor-wait');
+          }
+          if (ok && data.success) {
+              showPosFlash(data.result_message || "Beleg-Nachdruck erfolgreich.", "notice");
+          } else {
+              showPosFlash(data.result_message || "Beleg-Nachdruck fehlgeschlagen.", "alert");
+          }
+      })
+      .catch((err) => {
+          if (btn) {
+              btn.disabled = false;
+              btn.textContent = 'Terminal entsperren (Bon nachdrucken)';
+              btn.classList.remove('opacity-75', 'cursor-wait');
+          }
+          showPosFlash("Verbindungsfehler beim Nachdruck: " + err.message, "alert");
+      });
+  }
+
   window.selectPayment = function(method) {
       // Logic to highlight if needed
   }

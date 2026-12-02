@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.rbenv/shims:$HOME/.asdf/shims:$HOME/.local/bin:$PATH"
+
+# Load optional backup configuration (not tracked in git)
+if [[ -f "$HOME/.config/kassorama/backup.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$HOME/.config/kassorama/backup.env"
+  set +a
+elif [[ -f "$APP_DIR/.env.backup" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$APP_DIR/.env.backup"
+  set +a
+fi
+
+export RAILS_ENV="${RAILS_ENV:-production}"
+
+# Load production environment variables (e.g. SECRET_KEY_BASE) when running in production
+if [[ "$RAILS_ENV" == "production" && -r "$APP_DIR/.env.production" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$APP_DIR/.env.production"
+  set +a
+fi
+
+LOCK_FILE="$APP_DIR/tmp/pids/backup.lock"
+mkdir -p "$(dirname "$LOCK_FILE")" "$APP_DIR/log"
+
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+  echo "[$(date -Is)] Another backup is already running; exiting." >&2
+  exit 0
+fi
+
+cd "$APP_DIR"
+echo "[$(date -Is)] Starting Kassorama backup (RAILS_ENV=$RAILS_ENV)..."
+bundle exec rails backup:create
+echo "[$(date -Is)] Backup finished."
+

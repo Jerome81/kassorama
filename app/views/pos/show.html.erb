@@ -65,10 +65,11 @@
 </div>
 
 <script>
+(() => {
     let currentItemGrossPrice = 0;
     let currentItemId = null;
 
-    function openItemDiscountModal(id, grossPrice, name) {
+    window.openItemDiscountModal = function(id, grossPrice, name) {
         currentItemId = id;
         currentItemGrossPrice = parseFloat(grossPrice);
         
@@ -82,11 +83,11 @@
         
         document.getElementById('item-discount-modal').classList.remove('hidden');
         setTimeout(() => document.getElementById('item_discount_value').focus(), 100);
-    }
+    };
 
-    function closeItemDiscountModal() {
+    window.closeItemDiscountModal = function() {
         document.getElementById('item-discount-modal').classList.add('hidden');
-    }
+    };
 
     function calculateItemNewPrice() {
         let val = parseFloat(document.getElementById('item_discount_value').value) || 0;
@@ -104,7 +105,7 @@
         document.getElementById('item-new-price').textContent = newPrice.toFixed(2);
     }
     
-    function applyItemDiscount() {
+    window.applyItemDiscount = function() {
         let val = parseFloat(document.getElementById('item_discount_value').value) || 0;
         let type = document.querySelector('input[name="item_discount_type"]:checked').value;
         
@@ -131,15 +132,16 @@
         form.action = action;
         
         form.requestSubmit();
-    }
+    };
 
     // Attach listeners
     document.getElementById('item_discount_value').addEventListener('input', calculateItemNewPrice);
     document.querySelectorAll('input[name="item_discount_type"]').forEach(r => r.addEventListener('change', calculateItemNewPrice));
+})();
 </script>
 <% end %>
 
-<div class="mx-auto w-full max-w-7xl h-[calc(100vh-100px)]">
+<div class="mx-auto w-full max-w-7xl h-full min-h-0">
   <% if notice.present? || alert.present? %>
     <div id="pos-flash-container" class="fixed z-50 flex flex-col gap-2" style="top: 4.5rem; left: 1.25rem;">
       <% if notice.present? %>
@@ -175,13 +177,13 @@
     </script>
   <% end %>
 
-  <div class="flex flex-col md:flex-row gap-6 h-full">
+  <div class="flex flex-col md:flex-row gap-4 h-full min-h-0">
     <!-- Left Column: Cart (40% width) -->
-    <div class="md:w-2/5 flex flex-col h-full">
+    <div class="md:w-2/5 flex flex-col h-full min-h-0">
 
       
       <!-- Cart Table (Scrollable) -->
-      <div class="bg-white shadow overflow-hidden sm:rounded-lg flex-grow overflow-y-auto mb-4 border border-gray-200 flex flex-col">
+      <div class="bg-white shadow sm:rounded-lg flex-1 min-h-0 overflow-y-auto mb-3 border border-gray-200 flex flex-col">
         <% if @order&.name.present? %>
             <div class="bg-yellow-50 px-4 py-2 border-b border-yellow-100 flex justify-between items-center">
                 <h2 class="text-lg font-bold text-yellow-800">Rechnung: <%= @order.name %></h2>
@@ -243,22 +245,22 @@
       </div>
 
       <!-- Totals & Checkout (Fixed at bottom of left column) -->
-      <div class="bg-gray-100 p-4 rounded-lg shadow-inner">
-        <div class="flex justify-between items-center mb-4">
+      <div class="bg-gray-100 p-4 rounded-lg shadow-inner shrink-0">
+        <div class="flex justify-between items-center mb-3">
           <span class="text-xl font-bold text-gray-600">Total:</span>
           <span class="text-3xl font-bold text-[#2C2C2C]"><%= number_to_currency(@total, unit: '') %></span>
         </div>
-        <%= link_to "Bezahlen", payment_pos_path(@cash_register), class: "w-full block text-center bg-[#FFD100] hover:bg-yellow-400 text-[#2C2C2C] font-bold py-4 px-6 rounded-lg text-xl shadow transform transition hover:scale-[1.02]" %>
+        <%= link_to "Bezahlen", payment_pos_path(@cash_register), class: "w-full block text-center bg-[#FFD100] hover:bg-yellow-400 text-[#2C2C2C] font-bold py-3.5 px-6 rounded-lg text-xl shadow transform transition hover:scale-[1.02]" %>
         
 
       </div>
     </div>
 
     <!-- Right Column: Sections & Products (60% width) -->
-    <div class="md:w-3/5 flex flex-col h-full">
+    <div class="md:w-3/5 flex flex-col h-full min-h-0">
       
       <!-- Search Bar -->
-      <div class="flex justify-between mb-2 gap-2">
+      <div class="flex justify-between mb-2 gap-2 shrink-0">
         <div class="flex space-x-2 overflow-x-auto">
           <% precreated_tab_names = @cash_register.precreated_tabs.to_s.split(',').map(&:strip).reject(&:empty?) %>
           <% shown_parked_order_ids = [] %>
@@ -384,7 +386,7 @@
       </script>
 
       <!-- Search Bar -->
-      <div class="bg-white p-4 shadow rounded-lg mb-4">
+      <div class="bg-white p-3 shadow rounded-lg mb-3 shrink-0">
         <%= form_with url: add_item_pos_path(@cash_register, section_id: params[:section_id]), method: :post, class: "flex gap-2" do |form| %>
           <%= form.text_field :query, class: "block w-full rounded-md border-gray-300 shadow-sm focus:border-[#FFD100] focus:ring-[#FFD100] sm:text-lg p-2 border", placeholder: "Barcode scannen oder SKU eingeben", autofocus: true %>
           <%= form.submit "Hinzufügen", class: "bg-[#2C2C2C] text-white px-6 py-2 rounded-md font-bold hover:bg-black transition" %>
@@ -393,20 +395,20 @@
 
       <!-- Sections Tabs -->
       <% if params[:search_query].present? %>
-        <div class="flex items-center justify-between bg-blue-50 p-3 rounded-lg mb-4 border border-blue-100">
+        <div class="flex items-center justify-between bg-blue-50 p-3 rounded-lg mb-3 border border-blue-100 shrink-0">
           <span class="text-blue-800 font-medium">Suchergebnisse für "<%= params[:search_query] %>" (<%= @articles.count %> gefunden)</span>
           <%= link_to "Suche zurücksetzen", pos_path(@cash_register, section_id: params[:section_id]), class: "text-blue-600 hover:text-blue-800 text-sm font-bold" %>
         </div>
       <% elsif @sections.any? %>
-        <div class="flex flex-wrap gap-2 mb-4">
+        <div class="flex flex-wrap gap-2 mb-3 shrink-0">
           <% @sections.each do |section| %>
-            <%= link_to section.name, pos_path(@cash_register, section_id: section.id), class: "px-4 py-2 rounded-full font-medium transition shadow-sm #{params[:section_id].to_i == section.id || (@active_section&.id == section.id) ? 'bg-[#FFD100] text-[#2C2C2C] ring-2 ring-[#FFD100] ring-offset-2' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-200'}" %>
+            <%= link_to section.name, pos_path(@cash_register, section_id: section.id), class: "px-3.5 py-1.5 text-sm rounded-full font-medium transition shadow-sm #{params[:section_id].to_i == section.id || (@active_section&.id == section.id) ? 'bg-[#FFD100] text-[#2C2C2C] ring-2 ring-[#FFD100] ring-offset-2' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-200'}" %>
           <% end %>
         </div>
       <% end %>
 
       <!-- Product Grid -->
-      <div class="flex-grow overflow-y-auto bg-gray-50 p-4 rounded-lg border border-gray-200">
+      <div class="flex-1 min-h-0 overflow-y-auto bg-gray-50 p-3 rounded-lg border border-gray-200">
         <% if @articles.any? %>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             <% @articles.each do |article| %>
@@ -440,6 +442,21 @@
 </div>
 
 <div id="modal-container"></div>
+
+<script>
+  if (!window.__posVariantModalEscListenerAttached) {
+    window.__posVariantModalEscListenerAttached = true;
+    document.addEventListener("keydown", function(event) {
+      if (event.key === "Escape") {
+        const modal = document.getElementById("variant-selection-modal");
+        if (modal) {
+          event.preventDefault();
+          modal.remove();
+        }
+      }
+    });
+  }
+</script>
 
 
 

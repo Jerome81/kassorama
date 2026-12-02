@@ -40,6 +40,10 @@ class TerminaloramaClient
     post("/abort", { ip: ip, port: port || 4100 }, open_timeout: 5, read_timeout: 15)
   end
 
+  def self.reprint(ip:, port: 4100, timeout: 30)
+    post("/reprint", { ip: ip, port: port || 4100, timeout: timeout }, open_timeout: 5, read_timeout: timeout + 10)
+  end
+
   def self.post(path, payload, open_timeout: 5, read_timeout: 95)
     uri = URI.join(base_url, path)
     http = Net::HTTP.new(uri.host, uri.port)

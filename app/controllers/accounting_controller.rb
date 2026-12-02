@@ -238,56 +238,19 @@ class AccountingController < ApplicationController
 
   def export_bexio
     entries = Entry.where(exported_at: nil)
-    
-    if params[:date].present?
-      entries = entries.where(booking_date: params[:date])
-    end
-    
+    entries = entries.where(booking_date: params[:date]) if params[:date].present?
+
     if entries.empty?
       redirect_to entries_path, alert: "Keine Buchungen zum Exportieren für das ausgewählte Datum vorhanden."
       return
     end
 
-    service = BexioService.new
-    
-    success_count = 0
-    error_count = 0
-    
-    entries_by_date = entries.group_by(&:booking_date)
-    collected_errors = []
-    
-    entries_by_date.each do |date, daily_entries|
-      lines = []
-      
-      daily_agg = daily_entries.group_by { |e| [e.debit_account, e.credit_account, e.tax_code] }
-      
-      daily_agg.each do |(debit, credit, tax), group|
-        sum = group.sum(&:amount)
-        lines << {
-          description: "Tagesumsatz #{date.strftime('%d.%m.%Y')}",
-          amount: sum,
-          debit_account: debit,
-          credit_account: credit,
-          tax_code: tax
-        }
-      end
-      
-      begin
-        service.send_manual_entry(date, "Tagesumsatz #{date.strftime('%d.%m.%Y')}", lines)
-        Entry.where(id: daily_entries.map(&:id)).update_all(exported_at: Time.current)
-        success_count += 1
-      rescue => e
-        error_msg = "#{date.strftime('%d.%m.%Y')}: #{e.message}"
-        Rails.logger.error "Bexio Export Error: #{error_msg}"
-        collected_errors << error_msg
-        error_count += 1
-      end
-    end
+    result = BexioService.new.export_pending_entries(date: params[:date].presence)
 
-    if error_count == 0
-      redirect_to entries_path, notice: "#{success_count} Buchungen erfolgreich nach Bexio exportiert."
+    if result.success?
+      redirect_to entries_path, notice: "#{result.exported_days} Buchungen erfolgreich nach Bexio exportiert."
     else
-      redirect_to entries_path, alert: "#{success_count} Buchungen exportiert. Fehlgeschlagen: #{collected_errors.join(', ')}"
+      redirect_to entries_path, alert: "#{result.exported_days} Buchungen exportiert. Fehlgeschlagen: #{result.errors.join(', ')}"
     end
   end
 

@@ -13,7 +13,7 @@ class Article < ApplicationRecord
 
   validates :name, presence: true
   validates :sku, presence: true, uniqueness: true
-  validates :barcode, presence: true, uniqueness: true
+  validates :barcode, uniqueness: true, allow_blank: true
   enum price_type: { fixed: 'fixed', free: 'free' }
   validates :price_type, presence: true
   validates :price, presence: true, numericality: { greater_than_or_equal_to: 0 }

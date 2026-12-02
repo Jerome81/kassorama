@@ -9,6 +9,17 @@ class BexioService
   BEXIO_API_URL = "https://api.bexio.com/2.0"
   BEXIO_API_URL_30 = "https://api.bexio.com/3.0"
 
+  TAX_CODE_MAPPING = {
+    "2.6" => "UR26",
+    "8.1" => "UN81"
+  }.freeze
+
+  ExportResult = Struct.new(:exported_days, :exported_entries, :errors, keyword_init: true) do
+    def success?
+      errors.empty?
+    end
+  end
+
   attr_reader :client_id, :client_secret, :redirect_uri
 
   def initialize(redirect_uri = nil)
@@ -56,108 +67,105 @@ class BexioService
     handle_token_response(res)
   end
 
-  def send_manual_entry(date, description, lines)
-    ensure_valid_token!
-    # access_token = Setting[:bexio_access_token] # Not needed here as request() handles it
-    # Payload structure:
-    # {
-    #   "date": "2023-10-27",
-    #   "lines": [
-    #     {
-    #       "description": "...",
-    #       "amount": 100.0,
-    #       "debit_account_id": 100,
-    #       "credit_account_id": 200,
-    #       "tax_id": 5  (optional)
-    #     }
-    #   ]
-    # }
-    #
-    # Wait, Bexio usually separates debit and credit or uses booking types.
-    # Checking typical structure for manual journal entry:
-    # "lines": [
-    #   { 
-    #     "type": "debit" or "credit"? 
-    #     Actually, Bexio usually wants:
-    #     "debit_account_id" and "credit_account_id" per line if it simulates a transaction between two.
-    #     OR detailed list of splits.
-    #
-    #     According to simple docs: 
-    #     POST /accounting/manual_entries
-    #     {
-    #         "date": "...",
-    #         "lines": [
-    #             { "debit_account_id": ..., "credit_account_id": ..., "amount": ..., "description": ... }
-    #         ]
-    #     }
-    # ]
-    #
-    # Our `Entry` model has debit_account, credit_account (as strings like "1000", "3200").
-    # We need to map these Account Numbers to Bexio Account IDs.
-    #
-    # CRITICAL: This implementation assumes we have a way to map the account numbers (e.g. "1000") to IDs.
-    # Since we don't have that mapping yet, we'll try to fetch accounts first or assume the user must provide mapping?
-    # For now, let's try to lookup account by number if possible, or fail gracefully.
-    #
-    # Let's add a helper to fetch account ID by number.
-    
-    url = "#{BEXIO_API_URL_30}/accounting/manual_entries"
+  def export_pending_entries(date: nil)
+    entries = Entry.where(exported_at: nil)
+    entries = entries.where(booking_date: date) if date.present?
+    entries = entries.order(:booking_date, :id)
 
-    # Transform lines to Bexio format
-    
-    
-    lines.each do |line|
-        debit_id = find_account_id_by_number(line[:debit_account])
-        credit_id = find_account_id_by_number(line[:credit_account])
-        
-        unless debit_id && credit_id
-            raise "Bexio-Konto-ID für #{line[:debit_account]} oder #{line[:credit_account]} konnte nicht gefunden werden"
-        end
-        
-        # Look up Tax ID
-        tax_id = nil
-        tax_account_id = nil
-        
-        if line[:tax_code].present?
-          # Looks up the tax code (e.g. 'UN81') in the imported Bexio tax codes
-          if tax_obj = BexioTaxCode.find_by(name: line[:tax_code])
-             tax_id = tax_obj.bexio_id.to_i
-             # If tax is present, we need a tax_account_id. 
-             # Assuming usually the same as credit_account_id or handled by Bexio logic implies booking account.
-             tax_account_id = credit_id 
-          end
-        end
-        
-        entry_line = {
-            description: line[:description],
-            amount: line[:amount].to_f,
-            debit_account_id: debit_id,
-            credit_account_id: credit_id,
-            tax_id: tax_id, 
-            tax_account_id: tax_account_id, 
-            currency_id: 1, # Default to CHF?
-            currency_factor: 1
-        }
-        
-        bexio_entries = []
-        bexio_entries << entry_line
-        payload = {
-            type: "manual_single_entry",
-            date: date.to_s,
-            reference_nr: description,
-            entries: bexio_entries
-        }
+    exported_days = 0
+    exported_entries = 0
+    collected_errors = []
 
-        response = request(:post, url, payload)
-        
-        if response.code.to_i >= 200 && response.code.to_i < 300
-            JSON.parse(response.body)
-        else
-            raise "Bexio-API-Fehler: #{response.body}"
-        end
+    entries.group_by(&:booking_date).each do |booking_date, daily_entries|
+      date_label = booking_date&.strftime("%d.%m.%Y") || "Ohne Datum"
+      lines = []
+
+      daily_agg = daily_entries.group_by { |e| [e.debit_account, e.credit_account, e.tax_code] }
+
+      daily_agg.each do |(debit, credit, tax), group|
+        sum = group.sum(&:amount)
+        lines << {
+          description: "Tagesumsatz #{date_label}",
+          amount: sum,
+          debit_account: debit,
+          credit_account: credit,
+          tax_code: tax
+        }
+      end
+
+      begin
+        send_manual_entry(booking_date, "Tagesumsatz #{date_label}", lines)
+        Entry.where(id: daily_entries.map(&:id)).update_all(exported_at: Time.current)
+        exported_days += 1
+        exported_entries += daily_entries.size
+      rescue => e
+        error_msg = "#{date_label}: #{e.message}"
+        Rails.logger.error "Bexio Export Error: #{error_msg}"
+        collected_errors << error_msg
+      end
     end
 
+    ExportResult.new(
+      exported_days: exported_days,
+      exported_entries: exported_entries,
+      errors: collected_errors
+    )
+  end
 
+  def send_manual_entry(date, description, lines)
+    ensure_valid_token!
+
+    url = "#{BEXIO_API_URL_30}/accounting/manual_entries"
+
+    # Resolve and validate all lines before posting to avoid partial exports on lookup errors
+    prepared_entries = lines.map do |line|
+      debit_id = find_account_id_by_number(line[:debit_account])
+      credit_id = find_account_id_by_number(line[:credit_account])
+
+      unless debit_id && credit_id
+        raise "Bexio-Konto-ID für #{line[:debit_account]} oder #{line[:credit_account]} konnte nicht gefunden werden"
+      end
+
+      tax_id = nil
+      tax_account_id = nil
+      bexio_tax_code = resolve_bexio_tax_code_name(line[:tax_code])
+
+      if bexio_tax_code.present?
+        tax_id = find_tax_id_by_code(bexio_tax_code)
+        unless tax_id
+          raise "Bexio-Steuercode '#{bexio_tax_code}' konnte nicht gefunden werden"
+        end
+        tax_account_id = credit_id
+      end
+
+      {
+        description: line[:description],
+        amount: line[:amount].to_f.round(2),
+        debit_account_id: debit_id,
+        credit_account_id: credit_id,
+        tax_id: tax_id,
+        tax_account_id: tax_account_id,
+        currency_id: 1,
+        currency_factor: 1
+      }
+    end
+
+    prepared_entries.map do |entry_line|
+      payload = {
+        type: "manual_single_entry",
+        date: date.to_s,
+        reference_nr: description,
+        entries: [entry_line]
+      }
+
+      response = request(:post, url, payload)
+
+      if response.code.to_i >= 200 && response.code.to_i < 300
+        JSON.parse(response.body)
+      else
+        raise "Bexio-API-Fehler: #{response.body}"
+      end
+    end
   end
 
   def fetch_accounts
@@ -259,6 +267,43 @@ class BexioService
         manual_account_number = acc['account_no'] # Field might differ, usually 'account_no' or 'number'
         # In docs: "account_no"
         map[manual_account_number.to_s] = acc['id']
+    end
+    map
+  end
+
+  def resolve_bexio_tax_code_name(raw_tax_code)
+    code = raw_tax_code.to_s.strip
+    return nil if code.blank?
+
+    normalized_numeric = code.delete("%").tr(",", ".").strip
+    if normalized_numeric.match?(/\A\d+(?:\.\d+)?\z/)
+      float_val = normalized_numeric.to_f
+      return nil if float_val.zero?
+
+      key = format("%.1f", float_val)
+      return TAX_CODE_MAPPING[key] || TAX_CODE_MAPPING[normalized_numeric] || code
+    end
+
+    code
+  end
+
+  def find_tax_id_by_code(code)
+    if tax_obj = BexioTaxCode.find_by(name: code.to_s)
+      return tax_obj.bexio_id.to_i
+    end
+
+    @taxes_map ||= fetch_taxes_map
+    @taxes_map[code.to_s]
+  end
+
+  def fetch_taxes_map
+    taxes = fetch_taxes
+    map = {}
+    taxes.each do |tax|
+      next unless tax['id'] && tax['code']
+      next if tax['is_active'] == false
+
+      map[tax['code'].to_s] = tax['id'].to_i
     end
     map
   end

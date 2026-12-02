@@ -11,7 +11,8 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="bg-gray-100 font-sans text-gray-900 min-h-screen flex flex-col">
+  <% pos_viewport_fit = controller_name == 'pos' && %w[show payment].include?(action_name) %>
+  <body class="bg-gray-100 font-sans text-gray-900 <%= pos_viewport_fit ? 'h-screen overflow-hidden' : 'min-h-screen' %> flex flex-col">
     <!-- Navbar -->
     <nav class="bg-[#2C2C2C] text-white shadow-lg z-10 flex-shrink-0">
       <div class="w-full px-4">
@@ -50,7 +51,7 @@
     </nav>
 
     <!-- Main Layout -->
-    <div class="flex flex-grow overflow-hidden">
+    <div class="flex flex-1 min-h-0 overflow-hidden">
       
       <!-- Sidebar -->
       <% unless controller_name == 'pos' || controller_name == 'sessions' || current_user&.role == 'Front' %>
@@ -88,7 +89,6 @@
             <div>
               <h3 class="px-3 text-xs font-bold text-[#FFD100] uppercase tracking-wider mb-2">Buchhaltung</h3>
               <div class="space-y-1 ml-6">
-                 <%= link_to "Verbuchen", accounting_path, class: "group flex items-center px-3 py-2 text-sm font-normal rounded-md text-white hover:text-[#FFD100] hover:bg-gray-700 #{'bg-gray-700 text-[#FFD100]' if request.path.include?(accounting_path)}" %>
                  <%= link_to "Buchungen", entries_path, class: "group flex items-center px-3 py-2 text-sm font-normal rounded-md text-white hover:text-[#FFD100] hover:bg-gray-700 #{'bg-gray-700 text-[#FFD100]' if request.path.include?(entries_path)}" %>
                  <%#= link_to "Revolut", revolut_transactions_path, class: "group flex items-center px-3 py-2 text-sm font-normal rounded-md text-white hover:text-[#FFD100] hover:bg-gray-700 #{'bg-gray-700 text-[#FFD100]' if request.path.include?('revolut')}" %>
               </div>
@@ -113,7 +113,7 @@
       <% end %>
 
       <!-- Content -->
-      <main class="flex-1 overflow-y-auto bg-gray-50 p-8">
+      <main class="flex-1 min-h-0 bg-gray-50 <%= pos_viewport_fit ? 'overflow-hidden p-4' : 'overflow-y-auto p-8' %>">
         <% unless controller_name == 'pos' %>
           <% if notice.present? %>
             <div id="notice" class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="alert">

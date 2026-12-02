@@ -2,7 +2,21 @@ class ArticlesController < ApplicationController
   before_action :set_article, only: %i[ show edit update destroy ]
 
   def index
-    @articles = Article.all.order(:name)
+    @query = params[:query].to_s.strip
+    @articles = Article.includes(:tax_code)
+
+    if @query.present?
+      pattern = "%#{ActiveRecord::Base.sanitize_sql_like(@query)}%"
+      @articles = @articles
+        .left_joins(:variants)
+        .where(
+          "articles.name LIKE :q OR articles.sku LIKE :q OR articles.barcode LIKE :q OR variants.name LIKE :q OR variants.barcode LIKE :q",
+          q: pattern
+        )
+        .distinct
+    end
+
+    @articles = @articles.order(:name)
   end
 
   def show

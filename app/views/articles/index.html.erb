@@ -1,8 +1,23 @@
 <div class="w-full">
-  <div class="flex justify-between items-center mb-8">
+  <div class="flex justify-between items-center mb-6">
     <h1 class="font-bold text-4xl text-[#2C2C2C]">Artikel</h1>
     <%= link_to "Neuer Artikel", new_article_path, class: "rounded-lg py-3 px-5 bg-[#FFD100] text-[#2C2C2C] block font-bold hover:bg-yellow-400 transition" %>
   </div>
+
+  <!-- Search Bar -->
+  <div class="bg-white p-4 shadow rounded-lg mb-4">
+    <%= form_with url: articles_path, method: :get, class: "flex gap-2" do |form| %>
+      <%= form.text_field :query, value: @query, class: "block w-full rounded-md border-gray-300 shadow-sm focus:border-[#FFD100] focus:ring-[#FFD100] sm:text-lg p-2 border", placeholder: "Artikel suchen (Name, SKU oder Barcode)", autofocus: true %>
+      <%= form.submit "Suchen", class: "bg-[#2C2C2C] text-white px-6 py-2 rounded-md font-bold hover:bg-black transition cursor-pointer" %>
+    <% end %>
+  </div>
+
+  <% if @query.present? %>
+    <div class="flex items-center justify-between bg-blue-50 p-3 rounded-lg mb-4 border border-blue-100">
+      <span class="text-blue-800 font-medium">Suchergebnisse für "<%= @query %>" (<%= @articles.count %> gefunden)</span>
+      <%= link_to "Suche zurücksetzen", articles_path, class: "text-blue-600 hover:text-blue-800 text-sm font-bold" %>
+    </div>
+  <% end %>
 
   <div class="overflow-x-auto shadow-md sm:rounded-lg">
     <table class="w-full text-sm text-left text-gray-500">
@@ -18,31 +33,39 @@
         </tr>
       </thead>
       <tbody>
-        <% @articles.each do |article| %>
-          <tr class="bg-white border-b hover:bg-gray-50">
-            <td class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">
-              <%= article.name %>
-            </td>
-            <td class="px-6 py-4">
-              <%= article.sku %>
-            </td>
-            <td class="px-6 py-4">
-              <%= article.barcode %>
-            </td>
-            <td class="px-6 py-4">
-              <%= number_to_currency(article.price) %>
-            </td>
-            <td class="px-6 py-4">
-              <%= article.tax_code&.rate %>%
-            </td>
-            <td class="px-6 py-4">
-              <span class="<%= article.status == 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' %> text-xs font-medium me-2 px-2.5 py-0.5 rounded border border-gray-200">
-                <%= article.status == 'active' ? 'Aktiv' : 'Inaktiv' %>
-              </span>
-            </td>
-            <td class="px-6 py-4 text-right">
-              <%= link_to "Anzeigen", article, class: "font-medium text-[#2C2C2C] hover:text-[#FFD100] hover:underline mr-3" %>
-              <%= link_to "Bearbeiten", edit_article_path(article), class: "font-medium text-[#2C2C2C] hover:text-[#FFD100] hover:underline" %>
+        <% if @articles.any? %>
+          <% @articles.each do |article| %>
+            <tr class="bg-white border-b hover:bg-gray-100 transition cursor-pointer"
+                onclick="navigateToArticle(event, '<%= article_path(article) %>')">
+              <td class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">
+                <%= article.name %>
+              </td>
+              <td class="px-6 py-4">
+                <%= article.sku %>
+              </td>
+              <td class="px-6 py-4">
+                <%= article.barcode %>
+              </td>
+              <td class="px-6 py-4">
+                <%= number_to_currency(article.price) %>
+              </td>
+              <td class="px-6 py-4">
+                <%= article.tax_code&.rate %>%
+              </td>
+              <td class="px-6 py-4">
+                <span class="<%= article.status == 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' %> text-xs font-medium me-2 px-2.5 py-0.5 rounded border border-gray-200">
+                  <%= article.status == 'active' ? 'Aktiv' : 'Inaktiv' %>
+                </span>
+              </td>
+              <td class="px-6 py-4 text-right">
+                <%= link_to "Bearbeiten", edit_article_path(article), onclick: "event.stopPropagation()", class: "font-medium text-[#2C2C2C] hover:text-[#FFD100] hover:underline" %>
+              </td>
+            </tr>
+          <% end %>
+        <% else %>
+          <tr class="bg-white border-b">
+            <td colspan="7" class="px-6 py-8 text-center text-gray-400">
+              Keine Artikel gefunden.
             </td>
           </tr>
         <% end %>
@@ -50,3 +73,18 @@
     </table>
   </div>
 </div>
+
+<script>
+  function navigateToArticle(event, url) {
+    if (event.target.closest("a, button, input")) return;
+    if (window.getSelection && window.getSelection().toString().length > 0) return;
+
+    if (event.metaKey || event.ctrlKey) {
+      window.open(url, "_blank");
+    } else if (window.Turbo) {
+      window.Turbo.visit(url);
+    } else {
+      window.location.href = url;
+    }
+  }
+</script>

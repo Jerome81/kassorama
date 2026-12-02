@@ -1,5 +1,5 @@
 class PosController < ApplicationController
-  before_action :set_register, only: [:show, :add_item, :add_variant_item, :checkout, :update_item_quantity, :remove_item, :payment, :process_payment, :abort_payment, :print_receipt, :add_free_price_item, :save_free_price_item, :withdraw_cash, :process_withdrawal, :park_order, :restore_order, :update_item_discount]
+  before_action :set_register, only: [:show, :add_item, :add_variant_item, :checkout, :update_item_quantity, :remove_item, :payment, :process_payment, :abort_payment, :reprint_terminal, :print_receipt, :add_free_price_item, :save_free_price_item, :withdraw_cash, :process_withdrawal, :park_order, :restore_order, :update_item_discount]
   before_action :set_current_order, only: [:show, :add_item, :add_variant_item, :checkout, :update_item_quantity, :remove_item, :payment, :process_payment, :save_free_price_item, :park_order, :restore_order, :update_item_discount]
 
   def index
@@ -79,7 +79,7 @@ class PosController < ApplicationController
       # Check for variants
       if article.variants.any?
         respond_to do |format|
-          format.turbo_stream { render turbo_stream: turbo_stream.append("modal-container", partial: "pos/variant_selection_modal", locals: { article: article }) }
+          format.turbo_stream { render turbo_stream: turbo_stream.update("modal-container", partial: "pos/variant_selection_modal", locals: { article: article }) }
           format.html { redirect_to pos_path(@cash_register), alert: "Bitte wählen Sie eine Variante." }
         end
         return
@@ -457,6 +457,40 @@ class PosController < ApplicationController
     end
   end
 
+  def reprint_terminal
+    unless @cash_register.terminal_ip.present?
+      render json: {
+        success: false,
+        status: "error",
+        result_code: -1,
+        result_message: "Kein Kartenterminal für diese Kasse konfiguriert."
+      }, status: :unprocessable_entity
+      return
+    end
+
+    begin
+      result = TerminaloramaClient.reprint(
+        ip: @cash_register.terminal_ip,
+        port: @cash_register.terminal_port
+      )
+      render json: {
+        success: true,
+        status: result["status"] || "ok",
+        overall_result: result["overall_result"] || "Success",
+        result_code: result["result_code"] || 0,
+        result_message: "Beleg-Nachdruck vom Terminal bestätigt. Terminal ist wieder bereit."
+      }, status: :ok
+    rescue TerminaloramaClient::PaymentError => e
+      render json: {
+        success: false,
+        status: "error",
+        overall_result: e.overall_result || "Failure",
+        result_code: e.result_code || -1,
+        result_message: e.message
+      }, status: :unprocessable_entity
+    end
+  end
+
   def print_receipt
     unless @cash_register.printer_ip.present?
       msg = "Kein Quittungsdrucker für diese Kasse konfiguriert."
@@ -608,50 +642,29 @@ class PosController < ApplicationController
     end
 
     ActiveRecord::Base.transaction do
-       @cash_register.lock!
-       @cash_register.amount = (@cash_register.amount || 0) - amount
-       @cash_register.save!
-       
-       Transaction.create!(
-         transaction_type: 'removal',
-         amount: amount,
-         description: reason,
-         user_name: current_user.name
-       )
+      @cash_register.lock!
+      @cash_register.amount = (@cash_register.amount || 0) - amount
+      @cash_register.save!
+      
+      Transaction.create!(
+        transaction_type: 'removal',
+        amount: amount,
+        description: reason,
+        user_name: current_user.name
+      )
 
-       unless reason.to_s.start_with?("Abschöpfen")
-          debit = '6700'
-          credit = '1000'
-          tax = '0.0'
-          
-          if reason.to_s.start_with?("Handelswaren 2.6")
-             debit = '4200'
-             tax = '2.6'
-          elsif reason.to_s.start_with?("Support")
-             debit = '6700'
-             tax = '0.0'
-          elsif reason.to_s.start_with?("Handelswaren 8.1")
-             debit = '4200'
-             tax = '8.1'
-          elsif reason.to_s.start_with?("Sonstiges 8.1")
-             debit = '6700'
-             tax = '8.1'
-          else
-             # Default
-             debit = '6700'
-             tax = '0.0'
-          end
-          
-          Entry.create!(
-             booking_date: Date.current,
-             debit_account: debit,
-             credit_account: credit,
-             amount: amount,
-             description: reason,
-             tax_code: tax,
-             reference_number: "Withdrawal"
-          )
-       end
+      debit = '1005'
+      credit = '1000'
+      tax = ''
+      Entry.create!(
+          booking_date: Date.current,
+          debit_account: debit,
+          credit_account: credit,
+          amount: amount,
+          description: reason,
+          tax_code: tax,
+          reference_number: "Withdrawal"
+      )
     end
     
     PrinterClient.try_open_drawer(@cash_register)

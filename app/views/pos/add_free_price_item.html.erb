@@ -14,7 +14,7 @@
            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
              <span class="text-gray-500 sm:text-lg">CHF</span>
            </div>
-           <%= form.number_field :price, value: @article.price, step: 0.01, class: "block w-full rounded-md border border-gray-300 bg-white pl-12 pr-3 focus:border-[#FFD100] focus:ring-[#FFD100] text-xl py-3", autofocus: true, required: true %>
+           <%= form.number_field :price, id: "free_price_input", value: @article.price, step: 0.01, class: "block w-full rounded-md border border-gray-300 bg-white pl-12 pr-3 focus:border-[#FFD100] focus:ring-[#FFD100] text-xl py-3 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none", autofocus: true, required: true %>
         </div>
       </div>
 
@@ -25,3 +25,28 @@
     <% end %>
   </div>
 </div>
+
+<script>
+(() => {
+  const input = document.getElementById("free_price_input");
+  if (!input) return;
+
+  const focusAndSelect = () => {
+    input.focus();
+    input.select();
+  };
+
+  focusAndSelect();
+  requestAnimationFrame(focusAndSelect);
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+    }
+  });
+
+  input.addEventListener("wheel", (event) => {
+    event.preventDefault();
+  }, { passive: false });
+})();
+</script>

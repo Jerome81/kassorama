@@ -71,6 +71,7 @@ Rails.application.routes.draw do
       get :payment
       post :process_payment
       post :abort_payment
+      post :reprint_terminal
       post :print_receipt
       get :add_free_price_item
       post :save_free_price_item

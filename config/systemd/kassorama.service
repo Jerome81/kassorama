@@ -1,0 +1,19 @@
+[Unit]
+Description=Kassorama POS Rails Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=outpost
+Group=outpost
+WorkingDirectory=/home/outpost/code/kassorama
+EnvironmentFile=/home/outpost/code/kassorama/.env.production
+ExecStart=/usr/local/bin/bundle exec puma -C config/puma.rb
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
+
