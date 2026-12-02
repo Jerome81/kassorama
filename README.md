@@ -75,3 +75,7 @@ Run the test suite with:
 ```bash
 rails test
 ```
+
+## Backup & Recovery
+
+Kassorama includes live-safe SQLite + Active Storage backup and restore scripts with Google Drive upload support via `rclone`. See [docs/BACKUP_AND_RECOVERY.md](docs/BACKUP_AND_RECOVERY.md) for setup, cron scheduling, and disaster recovery steps.
