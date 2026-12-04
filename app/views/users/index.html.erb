@@ -1,18 +1,55 @@
 <% content_for :title, "Benutzer" %>
 
 <div class="w-full">
-  <div class="flex justify-between items-center">
+  <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
     <h1 class="font-bold text-4xl">Benutzer</h1>
     <%= link_to "Neuer Benutzer", new_user_path, class: "rounded-md px-3.5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white block font-medium" %>
   </div>
+
+  <details class="mb-6 bg-white rounded-xl shadow-sm border border-gray-200 p-4" <%= "open" unless @gemini_configured %>>
+    <summary class="cursor-pointer font-semibold text-gray-800 flex items-center justify-between select-none">
+      <span>Gemini Bildgenerierung</span>
+      <% if @gemini_configured %>
+        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700">
+          <%= @gemini_from_env ? "Konfiguriert (Umgebungsvariable)" : "Konfiguriert" %>
+        </span>
+      <% else %>
+        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-yellow-100 text-yellow-800">
+          API-Key fehlt
+        </span>
+      <% end %>
+    </summary>
+    <div class="mt-4 pt-4 border-t border-gray-100">
+      <p class="text-sm text-gray-600 mb-4">
+        Hinterlegen Sie hier einen Google Gemini API-Key (oder setzen Sie <code>GEMINI_API_KEY</code> in der Umgebung), damit beim Erstellen von Benutzern oder per Knopfdruck ein passendes Tier-Profilbild generiert wird.
+      </p>
+      <%= form_with url: gemini_settings_users_path, method: :post, class: "grid grid-cols-1 md:grid-cols-3 gap-4 items-end" do |f| %>
+        <div>
+          <%= f.label :gemini_api_key, "Gemini API-Key", class: "block text-sm font-medium text-gray-700 mb-1" %>
+          <%= f.password_field :gemini_api_key, value: "", placeholder: (@gemini_api_key.present? ? "•••••••• (gespeichert – leer lassen zum Behalten)" : "AIza..."), autocomplete: "off", class: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" %>
+        </div>
+        <div>
+          <%= f.label :gemini_image_model, "Modell (optional)", class: "block text-sm font-medium text-gray-700 mb-1" %>
+          <%= f.text_field :gemini_image_model, value: @gemini_image_model, placeholder: UserAvatarGenerator::DEFAULT_MODEL, class: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" %>
+        </div>
+        <div>
+          <%= f.submit "Speichern", class: "w-full md:w-auto rounded-md px-4 py-2 bg-[#2C2C2C] hover:bg-black text-[#FFD100] font-bold text-sm cursor-pointer transition" %>
+        </div>
+      <% end %>
+    </div>
+  </details>
 
   <div id="users" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
     <% if @users.any? %>
       <% @users.each do |user| %>
         <div class="bg-white rounded-2xl shadow-lg border border-gray-100 flex flex-col items-center p-6 hover:shadow-xl transition-all h-full">
             <div class="flex-grow flex flex-col items-center w-full space-y-4 mb-4">
-                 <div class="w-24 h-24 rounded-full bg-gray-50 flex items-center justify-center text-4xl font-black text-gray-800 border-2 border-[#FFD100]">
-                    <%= user.name.split.map(&:first).join.upcase %>
+                 <div class="w-28 h-28 rounded-2xl bg-white flex items-center justify-center text-4xl font-black text-gray-800 border-2 border-[#FFD100] overflow-hidden p-1 shadow-sm">
+                    <% if user.image.attached? %>
+                      <%= image_tag user.image, alt: user.name, class: "w-full h-full object-contain rounded-xl" %>
+                    <% else %>
+                      <%= user.initials %>
+                    <% end %>
                  </div>
                  <div class="text-center">
                     <div class="text-xl font-bold text-gray-800"><%= user.name %></div>
@@ -22,6 +59,19 @@
                         </div>
                     <% end %>
                  </div>
+            </div>
+
+            <div class="w-full mb-3">
+               <%= button_to generate_image_user_path(user),
+                     method: :post,
+                     form_class: "w-full",
+                     data: { turbo_submits_with: "Generiere Bild..." },
+                     class: "w-full flex items-center justify-center gap-2 rounded-lg py-2 px-3 bg-[#FFD100] hover:bg-yellow-400 text-[#2C2C2C] font-bold text-sm transition cursor-pointer shadow-sm" do %>
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />
+                  </svg>
+                  <%= user.image.attached? ? "Neues Bild generieren" : "Bild generieren" %>
+               <% end %>
             </div>
 
             <div class="w-full grid grid-cols-2 gap-3 mt-auto border-t pt-4">

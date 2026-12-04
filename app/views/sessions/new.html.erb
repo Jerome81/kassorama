@@ -1,13 +1,26 @@
-<div class="h-screen flex flex-col items-center justify-center bg-gray-100 p-8">
+<div class="min-h-screen flex flex-col items-center justify-center bg-gray-100 p-8">
   <h1 class="text-4xl font-bold text-[#FFD100] mb-12 uppercase tracking-wide bg-[#2C2C2C] px-6 py-2 rounded-lg shadow-lg">Kassorama Login</h1>
   
   <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 w-full max-w-5xl">
      <% @users.each do |user| %>
-        <div onclick="promptPin(<%= user.id %>, '<%= user.name %>')" class="bg-white rounded-2xl shadow-xl hover:shadow-2xl cursor-pointer transform hover:scale-105 transition duration-300 p-8 flex flex-col items-center justify-center border-b-4 border-[#FFD100] group aspect-square">
-            <div class="text-6xl font-black text-gray-800 mb-4 group-hover:text-[#FFD100] transition">
-               <%= user.name.split.map(&:first).join.upcase %>
-            </div>
-            <div class="text-xl font-medium text-gray-500">
+        <% avatar_url = user.image.attached? ? rails_blob_path(user.image, only_path: true) : nil %>
+        <div
+          onclick="promptPin(this)"
+          data-user-id="<%= user.id %>"
+          data-user-name="<%= user.name %>"
+          data-user-image="<%= avatar_url %>"
+          class="bg-white rounded-2xl shadow-xl hover:shadow-2xl cursor-pointer transform hover:scale-105 transition duration-300 p-6 flex flex-col items-center justify-center border-b-4 border-[#FFD100] group aspect-square"
+        >
+            <% if avatar_url %>
+              <div class="flex-1 min-h-0 w-full flex items-center justify-center mb-3">
+                <%= image_tag avatar_url, alt: user.name, class: "max-h-full max-w-full w-36 h-36 object-contain rounded-xl" %>
+              </div>
+            <% else %>
+              <div class="text-6xl font-black text-gray-800 mb-4 group-hover:text-[#FFD100] transition">
+                 <%= user.initials %>
+              </div>
+            <% end %>
+            <div class="text-xl font-medium text-gray-700 text-center">
                <%= user.name %>
             </div>
         </div>
@@ -30,6 +43,7 @@
       <!-- content -->
       <div class="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-sm sm:p-6">
         <div class="flex flex-col items-center w-full px-2 sm:px-4">
+             <img id="modal_user_image" src="" alt="" class="hidden w-20 h-20 object-contain rounded-xl mb-3 bg-white border border-gray-100 shadow-sm p-1">
              <h2 class="text-2xl font-bold mb-6 text-center text-gray-900" id="modal_user_name">PIN eingeben</h2>
              
              <input type="password" id="pin_input" class="w-full max-w-xs text-center text-4xl tracking-[0.5em] font-bold border-b-4 border-gray-200 focus:border-[#FFD100] outline-none mb-8 pb-2 text-gray-800 placeholder-gray-300 bg-transparent" maxlength="6" autofocus placeholder="••••••">
@@ -69,9 +83,21 @@
 <script>
   let currentUserId = null;
 
-  function promptPin(userId, userName) {
+  function promptPin(cardEl) {
+      const userId = cardEl.dataset.userId;
+      const userName = cardEl.dataset.userName || '';
+      const userImage = cardEl.dataset.userImage || '';
       currentUserId = userId;
       document.getElementById('modal_user_name').textContent = "PIN für " + userName;
+      const modalImg = document.getElementById('modal_user_image');
+      if (userImage) {
+          modalImg.src = userImage;
+          modalImg.alt = userName;
+          modalImg.classList.remove('hidden');
+      } else {
+          modalImg.src = '';
+          modalImg.classList.add('hidden');
+      }
       document.getElementById('pin_modal').classList.remove('hidden');
       document.getElementById('pin_input').value = '';
       document.getElementById('pin_input').focus();

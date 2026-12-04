@@ -6,7 +6,14 @@ Rails.application.routes.draw do
   get 'login', to: 'sessions#new'
   post 'login', to: 'sessions#create'
   delete 'logout', to: 'sessions#destroy'
-  resources :users
+  resources :users do
+    member do
+      post :generate_image
+    end
+    collection do
+      post :gemini_settings
+    end
+  end
   get 'article_stats/index'
   resources :article_categories
   resources :tax_codes
@@ -80,6 +87,15 @@ Rails.application.routes.draw do
       post :park_order
       post :restore_order
       post :update_item_discount
+    end
+  end
+
+  namespace :api do
+    namespace :v1 do
+      get "pos/health", to: "pos#health"
+      get "pos/registers", to: "pos#registers"
+      get "pos/bootstrap", to: "pos#bootstrap"
+      post "pos/sync", to: "pos#sync"
     end
   end
 

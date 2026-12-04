@@ -2,7 +2,7 @@ class SessionsController < ApplicationController
   skip_before_action :require_login, only: [:new, :create]
 
   def new
-    @users = User.all.order(:name)
+    @users = User.includes(image_attachment: :blob).order(:name)
   end
 
   def create

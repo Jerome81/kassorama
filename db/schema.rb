@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_18_151100) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_03_111000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -179,7 +179,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_18_151100) do
     t.string "name"
     t.datetime "exported"
     t.string "user_name"
+    t.string "client_uuid"
     t.index ["cash_register_id"], name: "index_orders_on_cash_register_id"
+    t.index ["client_uuid"], name: "index_orders_on_client_uuid", unique: true
   end
 
   create_table "revolut_transactions", force: :cascade do |t|
@@ -247,7 +249,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_18_151100) do
     t.datetime "exported"
     t.string "user_name"
     t.integer "cash_register_id"
+    t.string "client_uuid"
     t.index ["cash_register_id"], name: "index_transactions_on_cash_register_id"
+    t.index ["client_uuid"], name: "index_transactions_on_client_uuid", unique: true
   end
 
   create_table "users", force: :cascade do |t|
