@@ -205,8 +205,33 @@ class Api::V1::PosControllerTest < ActionDispatch::IntegrationTest
     assert_equal @register.id, reconciliation.cash_register_id
     assert_in_delta(-1.50, reconciliation.amount.to_f, 0.001)
 
+    cc_entry = Entry.find_by(transaction_id: reconciliation.id)
+    assert_not_nil cc_entry
+    assert_equal "1000", cc_entry.debit_account
+    assert_equal "1006", cc_entry.credit_account
+    assert_in_delta(-1.50, cc_entry.amount.to_f, 0.001)
+    assert_equal Date.new(2026, 12, 3), cc_entry.booking_date
+
+    # Zero-difference cash_count should NOT create an Entry
+    assert_no_difference("Entry.count") do
+      post "/api/v1/pos/sync", params: {
+        cash_register_id: @register.id,
+        events: [
+          {
+            client_uuid: "cc-uuid-zero",
+            event_type: "cash_count",
+            occurred_at: "2026-12-03T10:25:00+01:00",
+            payload: { total_counted: 98.50, user_name: "Alice Tester" }
+          }
+        ]
+      }, as: :json
+    end
+    assert_response :success
+
     # Replay must be idempotent
-    post "/api/v1/pos/sync", params: payload, as: :json
+    assert_no_difference("Entry.count") do
+      post "/api/v1/pos/sync", params: payload, as: :json
+    end
     assert_response :success
     body2 = JSON.parse(response.body)
     assert_equal %w[already_synced already_synced already_synced], body2["results"].map { |r| r["status"] }

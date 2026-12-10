@@ -173,6 +173,19 @@ class CashRegistersController < ApplicationController
         description: "Kassensturz",
         user_name: current_user&.name
       )
+
+      if has_difference
+        Entry.create!(
+          transaction_id: reconciliation_tx.id,
+          booking_date: Date.current,
+          debit_account: "1000",
+          credit_account: "1006",
+          amount: difference,
+          description: "Kassensturz",
+          tax_code: "",
+          reference_number: "Kassensturz"
+        )
+      end
     end
 
     notice_msg = "Kassensturz erfolgreich verbucht. Neuer Stand: #{helpers.number_to_currency(counted_amount)}"
