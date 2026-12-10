@@ -310,11 +310,18 @@
     <h3 class="text-2xl font-bold text-gray-800 mb-2">Quittung Drucken</h3>
     <p id="print-receipt-summary" class="text-sm text-gray-500 mb-4">Transaktion erfolgreich abgeschlossen.</p>
 
+    <div id="print-receipt-change-box" class="hidden my-4 p-4 bg-yellow-50 rounded-xl border-2 border-yellow-400">
+      <div class="text-xs font-bold text-yellow-800 uppercase tracking-wider mb-1">Rückgeld</div>
+      <div class="text-4xl font-extrabold text-[#2C2C2C]">
+        CHF <span id="print-receipt-change-amount">0.00</span>
+      </div>
+    </div>
+
     <div class="mb-6">
       <div class="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
         <div id="print-receipt-progress" class="bg-[#FFD100] h-2 transition-all duration-1000 ease-linear" style="width: 100%;"></div>
       </div>
-      <div class="text-xs text-gray-400 mt-1">Schliesst automatisch in <span id="print-receipt-countdown">5</span>s</div>
+      <div class="text-xs text-gray-400 mt-1">Schliesst automatisch in <span id="print-receipt-countdown">10</span>s</div>
     </div>
 
     <div class="grid grid-cols-2 gap-4">
@@ -356,6 +363,8 @@
 
   const printModal = document.getElementById('print-receipt-modal');
   const printSummary = document.getElementById('print-receipt-summary');
+  const printChangeBox = document.getElementById('print-receipt-change-box');
+  const printChangeAmount = document.getElementById('print-receipt-change-amount');
   const printCountdown = document.getElementById('print-receipt-countdown');
   const printProgress = document.getElementById('print-receipt-progress');
   const printConfirmBtn = document.getElementById('print-receipt-confirm-btn');
@@ -425,8 +434,21 @@
     pendingRedirectUrl = redirectUrl || "<%= pos_path(@cash_register) %>";
     printInFlight = false;
 
+    const isCash = receiptData && receiptData.payment_method === 'cash';
+    const changeVal = Number(receiptData && receiptData.change ? receiptData.change : 0);
+
     if (printSummary) {
-      printSummary.textContent = resultMessage || 'Transaktion erfolgreich abgeschlossen.';
+      printSummary.textContent = (isCash && changeVal > 0)
+        ? 'Transaktion erfolgreich abgeschlossen.'
+        : (resultMessage || 'Transaktion erfolgreich abgeschlossen.');
+    }
+    if (printChangeBox) {
+      if (isCash && changeVal > 0) {
+        if (printChangeAmount) printChangeAmount.textContent = changeVal.toFixed(2);
+        printChangeBox.classList.remove('hidden');
+      } else {
+        printChangeBox.classList.add('hidden');
+      }
     }
     if (printConfirmBtn) {
       printConfirmBtn.disabled = false;
@@ -437,7 +459,8 @@
       printCancelBtn.disabled = false;
     }
 
-    let remainingSeconds = 5;
+    const durationSeconds = 10;
+    let remainingSeconds = durationSeconds;
     if (printCountdown) printCountdown.textContent = String(remainingSeconds);
     if (printProgress) {
       printProgress.style.transition = 'none';
@@ -452,7 +475,7 @@
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         if (printProgress) {
-          printProgress.style.transition = 'width 5s linear';
+          printProgress.style.transition = `width ${durationSeconds}s linear`;
           printProgress.style.width = '0%';
         }
       });
@@ -467,7 +490,7 @@
     printTimeoutId = setTimeout(() => {
       closePrintReceiptModal();
       window.location.href = pendingRedirectUrl;
-    }, 5000);
+    }, durationSeconds * 1000);
   }
 
   window.cancelPrintReceipt = function() {

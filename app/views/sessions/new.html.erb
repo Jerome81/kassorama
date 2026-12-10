@@ -46,7 +46,7 @@
              <img id="modal_user_image" src="" alt="" class="hidden w-20 h-20 object-contain rounded-xl mb-3 bg-white border border-gray-100 shadow-sm p-1">
              <h2 class="text-2xl font-bold mb-6 text-center text-gray-900" id="modal_user_name">PIN eingeben</h2>
              
-             <input type="password" id="pin_input" class="w-full max-w-xs text-center text-4xl tracking-[0.5em] font-bold border-b-4 border-gray-200 focus:border-[#FFD100] outline-none mb-8 pb-2 text-gray-800 placeholder-gray-300 bg-transparent" maxlength="6" autofocus placeholder="••••••">
+             <input type="password" id="pin_input" data-allow-enter-submit="true" class="w-full max-w-xs text-center text-4xl tracking-[0.5em] font-bold border-b-4 border-gray-200 focus:border-[#FFD100] outline-none mb-8 pb-2 text-gray-800 placeholder-gray-300 bg-transparent" maxlength="6" autofocus placeholder="••••••">
              
              <div class="w-full max-w-[280px] flex flex-col gap-4">
                  <div class="flex gap-4 justify-center">
@@ -128,10 +128,13 @@
       }
   }
   
-  // Handle physical keyboard too
+  // Handle physical keyboard for PIN entry
   document.getElementById('pin_input').addEventListener('keydown', function(e) {
       if (e.key === 'Enter') {
+          e.preventDefault();
           validatePin();
+      } else if (e.key === 'Escape') {
+          closeModal();
       }
   });
 </script>

@@ -1,5 +1,5 @@
 class UsersController < ApplicationController
-  before_action :set_user, only: %i[ show edit update destroy generate_image ]
+  before_action :set_user, only: %i[ show edit update destroy generate_image remove_image ]
 
   # GET /users or /users.json
   def index
@@ -73,6 +73,15 @@ class UsersController < ApplicationController
     respond_to do |format|
       format.html { redirect_back fallback_location: user_path(@user), alert: "Bild konnte nicht generiert werden: #{e.message}", status: :see_other }
       format.json { render json: { error: e.message }, status: :unprocessable_entity }
+    end
+  end
+
+  # DELETE /users/1/remove_image
+  def remove_image
+    @user.image.purge if @user.image.attached?
+    respond_to do |format|
+      format.html { redirect_back fallback_location: user_path(@user), notice: "Bild für #{@user.name} wurde entfernt.", status: :see_other }
+      format.json { render :show, status: :ok, location: @user }
     end
   end
 

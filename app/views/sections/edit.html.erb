@@ -21,7 +21,7 @@
     <div>
       <h2 class="text-xl font-bold mb-4">Artikel hinzufügen</h2>
       <div class="bg-white shadow rounded-lg p-6">
-        <%= form_with url: add_article_section_path(@section), method: :post, class: "flex gap-2" do |form| %>
+        <%= form_with url: add_article_section_path(@section), method: :post, data: { allow_enter_submit: true }, class: "flex gap-2" do |form| %>
           <%= form.text_field :query, class: "block w-full rounded-md border-gray-300 shadow-sm focus:border-[#FFD100] focus:ring-[#FFD100] p-2 border", placeholder: "Barcode scannen oder SKU eingeben", autofocus: true %>
           <%= form.submit "Hinzufügen", class: "bg-[#FFD100] text-[#2C2C2C] px-4 py-2 rounded font-bold hover:bg-yellow-400 cursor-pointer" %>
         <% end %>

@@ -2,7 +2,23 @@ class ArticlesController < ApplicationController
   before_action :set_article, only: %i[ show edit update destroy ]
 
   def index
-    @query = params[:query].to_s.strip
+    if params[:clear_search].present?
+      session.delete(:articles_search_query)
+      redirect_to articles_path
+      return
+    end
+
+    if params.key?(:query)
+      @query = params[:query].to_s.strip
+      if @query.present?
+        session[:articles_search_query] = @query
+      else
+        session.delete(:articles_search_query)
+      end
+    else
+      @query = session[:articles_search_query].to_s.strip
+    end
+
     @articles = Article.includes(:tax_code)
 
     if @query.present?

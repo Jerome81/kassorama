@@ -15,8 +15,13 @@
 %>
 <tr class="hover:bg-gray-50 transition border-b border-gray-100">
   <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 sticky left-0 bg-white z-10 border-r border-gray-200 hover:bg-gray-50">
-    <%= link_to article.name, edit_article_path(article, return_to: request.original_url), class: "hover:text-[#FFD100] transition-colors" %>
-    <div class="text-xs text-gray-400 font-normal"><%= article.sku %></div>
+    <div class="flex items-center gap-3">
+      <%= article_thumbnail_tag(article) %>
+      <div>
+        <%= link_to article.name, edit_article_path(article, return_to: request.original_url), class: "hover:text-[#FFD100] transition-colors" %>
+        <div class="text-xs text-gray-400 font-normal"><%= article.sku %></div>
+      </div>
+    </div>
   </td>
   <% sorted_locations.each do |location| %>
     <% 
@@ -59,10 +64,14 @@
       <% variant_sales = recent_variant_sales[variant.id] || 0 %>
       <tr class="hover:bg-gray-50 transition border-b border-gray-100 bg-gray-50/30">
           <td class="px-6 py-2 whitespace-nowrap text-sm text-gray-600 pl-12 sticky left-0 bg-gray-50/30 z-10 border-r border-gray-200">
-            <div class="flex items-center">
-              <span class="text-gray-400 mr-2">↳</span> <%= variant.name %>
+            <div class="flex items-center gap-2.5">
+              <span class="text-gray-400">↳</span>
+              <%= article_thumbnail_tag(variant, size: :sm, show_placeholder: false) %>
+              <div>
+                <div><%= variant.name %></div>
+                <div class="text-[10px] text-gray-400 font-normal"><%= variant.barcode %></div>
+              </div>
             </div>
-            <div class="text-[10px] text-gray-400 font-normal pl-4"><%= variant.barcode %></div>
           </td>
           <% sorted_locations.each do |location| %>
             <% 

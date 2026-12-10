@@ -6,7 +6,7 @@
 
   <!-- Search Bar -->
   <div class="bg-white p-4 shadow rounded-lg mb-4">
-    <%= form_with url: articles_path, method: :get, class: "flex gap-2" do |form| %>
+    <%= form_with url: articles_path, method: :get, data: { allow_enter_submit: true }, class: "flex gap-2" do |form| %>
       <%= form.text_field :query, value: @query, class: "block w-full rounded-md border-gray-300 shadow-sm focus:border-[#FFD100] focus:ring-[#FFD100] sm:text-lg p-2 border", placeholder: "Artikel suchen (Name, SKU oder Barcode)", autofocus: true %>
       <%= form.submit "Suchen", class: "bg-[#2C2C2C] text-white px-6 py-2 rounded-md font-bold hover:bg-black transition cursor-pointer" %>
     <% end %>
@@ -15,7 +15,7 @@
   <% if @query.present? %>
     <div class="flex items-center justify-between bg-blue-50 p-3 rounded-lg mb-4 border border-blue-100">
       <span class="text-blue-800 font-medium">Suchergebnisse für "<%= @query %>" (<%= @articles.count %> gefunden)</span>
-      <%= link_to "Suche zurücksetzen", articles_path, class: "text-blue-600 hover:text-blue-800 text-sm font-bold" %>
+      <%= link_to "Suche zurücksetzen", articles_path(clear_search: 1), class: "text-blue-600 hover:text-blue-800 text-sm font-bold" %>
     </div>
   <% end %>
 

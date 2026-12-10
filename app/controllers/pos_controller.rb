@@ -1,5 +1,5 @@
 class PosController < ApplicationController
-  before_action :set_register, only: [:show, :add_item, :add_variant_item, :checkout, :update_item_quantity, :remove_item, :payment, :process_payment, :abort_payment, :reprint_terminal, :print_receipt, :add_free_price_item, :save_free_price_item, :withdraw_cash, :process_withdrawal, :park_order, :restore_order, :update_item_discount]
+  before_action :set_register, only: [:show, :add_item, :add_variant_item, :checkout, :update_item_quantity, :remove_item, :payment, :process_payment, :abort_payment, :reprint_terminal, :print_receipt, :add_free_price_item, :save_free_price_item, :withdraw_cash, :process_withdrawal, :park_order, :restore_order, :delete_parked_order, :update_item_discount]
   before_action :set_current_order, only: [:show, :add_item, :add_variant_item, :checkout, :update_item_quantity, :remove_item, :payment, :process_payment, :save_free_price_item, :park_order, :restore_order, :update_item_discount]
 
   def index
@@ -294,6 +294,7 @@ class PosController < ApplicationController
           # Voucher Entry (2215)
           if amount_voucher != 0
             Entry.create!(
+               order_id: @order.id,
                booking_date: Date.current,
                debit_account: '2215',
                credit_account: item.article.booking_account,
@@ -307,6 +308,7 @@ class PosController < ApplicationController
           # Remaining Payment Entry
           if amount_remaining != 0
             Entry.create!(
+               order_id: @order.id,
                booking_date: Date.current,
                debit_account: (payment_method == 'cash' ? '1000' : '1030'),
                credit_account: item.article.booking_account,
@@ -349,14 +351,14 @@ class PosController < ApplicationController
        to_pay = [final_total - voucher_amount, 0].max.round(2)
        tendered = to_pay
        change = 0.0
-       if params[:amount_tendered].present?
+       if payment_method == 'cash' && params[:amount_tendered].present?
          tendered = params[:amount_tendered].to_s.gsub(',', '.').to_f
          change = [tendered - to_pay, 0].max.round(2)
        end
        
        notice_msg = "Transaktion abgeschlossen!"
        if payment_method == 'cash'
-          notice_msg += " Rückgeld: #{helpers.number_to_currency(change)}"
+          notice_msg += " Rückgeld: #{helpers.number_to_currency(change)}" if change > 0
           PrinterClient.try_open_drawer(@cash_register)
        end
 
@@ -514,7 +516,10 @@ class PosController < ApplicationController
                         raw_receipt
                       elsif params[:order_id].present?
                         order = @cash_register.orders.find_by(id: params[:order_id])
-                        order ? build_receipt_data_for_order(order) : {}
+                        order ? build_receipt_data_for_order(order, payment_method_override: params[:payment_method].presence) : {}
+                      elsif params[:transaction_id].present?
+                        tx = @cash_register.transactions.find_by(id: params[:transaction_id])
+                        tx ? build_slip_data_for_transaction(tx, balance_after: params[:balance_after]) : {}
                       else
                         {}
                       end
@@ -584,11 +589,15 @@ class PosController < ApplicationController
   end
 
   def process_withdrawal
-    amount = params[:amount].to_f
-    reason = params[:reason]
+    amount = params[:amount].to_s.gsub(",", ".").to_f.round(2)
+    reason = params[:reason].to_s.strip
 
     if amount <= 0
-      redirect_to withdraw_cash_pos_path(@cash_register), alert: "Bitte geben Sie einen gültigen Betrag grösser als 0 ein."
+      msg = "Bitte geben Sie einen gültigen Betrag grösser als 0 ein."
+      respond_to do |format|
+        format.json { render json: { success: false, result_message: msg }, status: :unprocessable_entity }
+        format.html { redirect_to withdraw_cash_pos_path(@cash_register), alert: msg }
+      end
       return
     end
 
@@ -596,11 +605,16 @@ class PosController < ApplicationController
     if params[:target_register_id].present?
       target_register = CashRegister.find(params[:target_register_id])
       
-      if amount > (@cash_register.amount || 0)
-        redirect_to withdraw_cash_pos_path(@cash_register), alert: "Es kann nicht mehr als der aktuelle Kassenbestand übertragen werden."
+      if amount > (@cash_register.amount || 0).to_f.round(2)
+        msg = "Es kann nicht mehr als der aktuelle Kassenbestand übertragen werden."
+        respond_to do |format|
+          format.json { render json: { success: false, result_message: msg }, status: :unprocessable_entity }
+          format.html { redirect_to withdraw_cash_pos_path(@cash_register), alert: msg }
+        end
         return
       end
-      
+
+      out_tx = nil
       ActiveRecord::Base.transaction do
         @cash_register.lock!
         target_register.lock!
@@ -612,7 +626,7 @@ class PosController < ApplicationController
         target_register.save!
         
         # Log removal from source
-        Transaction.create!(
+        out_tx = Transaction.create!(
           cash_register: @cash_register,
           transaction_type: 'transfer to',
           amount: amount,
@@ -631,22 +645,66 @@ class PosController < ApplicationController
       end
       
       PrinterClient.try_open_drawer(@cash_register)
-      redirect_to pos_path(@cash_register), notice: "#{helpers.number_to_currency(amount)} erfolgreich an #{target_register.name} übertragen."
-      return
-    end
-    
-    current_amount = @cash_register.amount || 0
-    if amount > current_amount
-      redirect_to withdraw_cash_pos_path(@cash_register), alert: "Es kann nicht mehr als der aktuelle Kassenbestand (#{helpers.number_to_currency(current_amount)}) entnommen werden."
+      notice_msg = "#{helpers.number_to_currency(amount)} erfolgreich an #{target_register.name} übertragen."
+      default_transfer_reason = "Nach #{target_register.name} verschieben"
+      slip_reason = if reason.present? && reason != default_transfer_reason
+                      "Transfer nach #{target_register.name} (#{reason})"
+                    else
+                      "Transfer nach #{target_register.name}"
+                    end
+      slip_data = {
+        type: "withdrawal",
+        title: "BARGELD TRANSFER",
+        cash_register: @cash_register.name,
+        user: current_user&.name,
+        timestamp: (out_tx&.created_at || Time.current).strftime("%d.%m.%Y %H:%M"),
+        currency: "CHF",
+        amount: amount,
+        reason: slip_reason
+      }
+
+      respond_to do |format|
+        format.json do
+          flash[:notice] = notice_msg
+          render json: {
+            success: true,
+            result_message: notice_msg,
+            redirect_url: pos_path(@cash_register),
+            receipt_data: slip_data
+          }, status: :ok
+        end
+        format.html { redirect_to pos_path(@cash_register), notice: notice_msg }
+      end
       return
     end
 
+    if reason.blank?
+      msg = "Bitte geben Sie einen Grund an."
+      respond_to do |format|
+        format.json { render json: { success: false, result_message: msg }, status: :unprocessable_entity }
+        format.html { redirect_to withdraw_cash_pos_path(@cash_register), alert: msg }
+      end
+      return
+    end
+    
+    current_amount = (@cash_register.amount || 0).to_f.round(2)
+    if amount > current_amount
+      msg = "Es kann nicht mehr als der aktuelle Kassenbestand (#{helpers.number_to_currency(current_amount)}) entnommen werden."
+      respond_to do |format|
+        format.json { render json: { success: false, result_message: msg }, status: :unprocessable_entity }
+        format.html { redirect_to withdraw_cash_pos_path(@cash_register), alert: msg }
+      end
+      return
+    end
+
+    withdrawal_tx = nil
     ActiveRecord::Base.transaction do
       @cash_register.lock!
       @cash_register.amount = (@cash_register.amount || 0) - amount
       @cash_register.save!
       
-      Transaction.create!(
+      withdrawal_tx = Transaction.create!(
+        cash_register: @cash_register,
         transaction_type: 'removal',
         amount: amount,
         description: reason,
@@ -657,6 +715,7 @@ class PosController < ApplicationController
       credit = '1000'
       tax = ''
       Entry.create!(
+          transaction_id: withdrawal_tx.id,
           booking_date: Date.current,
           debit_account: debit,
           credit_account: credit,
@@ -668,7 +727,30 @@ class PosController < ApplicationController
     end
     
     PrinterClient.try_open_drawer(@cash_register)
-    redirect_to pos_path(@cash_register), notice: "#{helpers.number_to_currency(amount)} erfolgreich entnommen."
+    notice_msg = "#{helpers.number_to_currency(amount)} erfolgreich entnommen."
+    slip_data = {
+      type: "withdrawal",
+      title: "BARGELD ENTNAHME",
+      cash_register: @cash_register.name,
+      user: current_user&.name,
+      timestamp: (withdrawal_tx&.created_at || Time.current).strftime("%d.%m.%Y %H:%M"),
+      currency: "CHF",
+      amount: amount,
+      reason: reason
+    }
+
+    respond_to do |format|
+      format.json do
+        flash[:notice] = notice_msg
+        render json: {
+          success: true,
+          result_message: notice_msg,
+          redirect_url: pos_path(@cash_register),
+          receipt_data: slip_data
+        }, status: :ok
+      end
+      format.html { redirect_to pos_path(@cash_register), notice: notice_msg }
+    end
   end
 
   def park_order
@@ -726,6 +808,16 @@ class PosController < ApplicationController
     order_to_restore.update!(status: 'pending')
     
     redirect_to pos_path(@cash_register), notice: "Bestellung '#{order_to_restore.name}' wiederhergestellt."
+  end
+
+  def delete_parked_order
+    parked_order = @cash_register.orders.parked.find(params[:order_id])
+    order_name = parked_order.name
+    parked_order.destroy!
+
+    redirect_to pos_path(@cash_register), notice: "Zurückgestellte Bestellung '#{order_name}' wurde gelöscht."
+  rescue ActiveRecord::RecordNotFound
+    redirect_to pos_path(@cash_register), alert: "Zurückgestellte Bestellung wurde nicht gefunden."
   end
 
   def update_item_discount
@@ -786,7 +878,7 @@ class PosController < ApplicationController
       @order = @cash_register.orders.pending.first_or_create
     end
 
-    def build_receipt_data_for_order(order)
+    def build_receipt_data_for_order(order, payment_method_override: nil)
       items = order.order_items.includes({ article: :tax_code }, :variant).map do |item|
         gross = (item.gross_price || (item.quantity * item.unit_price)).to_f.round(2)
         disc = item.discount.to_f.round(2)
@@ -804,17 +896,28 @@ class PosController < ApplicationController
       end
 
       subtotal = items.sum { |i| i[:gross_price] }.round(2)
-      total_discount = (order.discount || items.sum { |i| i[:discount] }).to_f.round(2)
+      items_discount = items.sum { |i| i[:discount] }.round(2)
+      items_net = items.sum { |i| i[:total_amount] }.round(2)
 
-      voucher_amount = order.voucher_amount
-      if voucher_amount <= 0
-        voucher_amount = Entry.where(debit_account: '2215').where("reference_number LIKE ?", "#{order.id}/%").sum(:amount).to_f.round(2)
+      if order.parked?
+        total_discount = items_discount
+        voucher_amount = 0.0
+        voucher_code = ""
+        to_pay = items_net
+        ts = Time.current.strftime("%d.%m.%Y %H:%M")
+        payment_method = payment_method_override.presence || order.payment_method.presence || "rechnung"
+      else
+        total_discount = (order.discount || items_discount).to_f.round(2)
+        voucher_amount = order.voucher_amount
+        if voucher_amount <= 0
+          voucher_amount = Entry.where(debit_account: '2215').where("reference_number LIKE ?", "#{order.id}/%").sum(:amount).to_f.round(2)
+        end
+        voucher_code = order.voucher_code
+        net_total = (order.total_amount || items_net).to_f.round(2)
+        to_pay = [net_total - voucher_amount, 0.0].max.round(2)
+        ts = (order.updated_at || order.created_at || Time.current).strftime("%d.%m.%Y %H:%M")
+        payment_method = payment_method_override.presence || order.payment_method.presence || "cash"
       end
-      voucher_code = order.voucher_code
-
-      net_total = (order.total_amount || items.sum { |i| i[:total_amount] }).to_f.round(2)
-      to_pay = [net_total - voucher_amount, 0.0].max.round(2)
-      ts = (order.updated_at || order.created_at || Time.current).strftime("%d.%m.%Y %H:%M")
 
       {
         order_id: order.id,
@@ -823,7 +926,7 @@ class PosController < ApplicationController
         cashier: order.user_name.presence || current_user&.name,
         timestamp: ts,
         currency: "CHF",
-        payment_method: order.payment_method.presence || "cash",
+        payment_method: payment_method,
         subtotal: subtotal,
         total_discount: total_discount,
         voucher_amount: voucher_amount,
@@ -833,5 +936,45 @@ class PosController < ApplicationController
         change: 0.0,
         items: items
       }
+    end
+
+    def build_slip_data_for_transaction(tx, balance_after: nil)
+      ts = (tx.created_at || Time.current).strftime("%d.%m.%Y %H:%M")
+      user = tx.user_name.presence || current_user&.name
+
+      case tx.transaction_type
+      when "removal", "transfer to"
+        {
+          type: "withdrawal",
+          title: tx.transaction_type == "transfer to" ? "BARGELD TRANSFER" : "BARGELD ENTNAHME",
+          cash_register: @cash_register.name,
+          user: user,
+          timestamp: ts,
+          currency: "CHF",
+          amount: tx.amount.to_f.round(2),
+          reason: tx.description.to_s
+        }
+      when "reconciliation"
+        diff = tx.amount.to_f.round(2)
+        slip = {
+          type: "cash_count",
+          title: "KASSENSTURZ DIFFERENZ",
+          cash_register: @cash_register.name,
+          user: user,
+          timestamp: ts,
+          currency: "CHF",
+          difference: diff,
+          reason: diff < 0 ? "Kassensturz Differenz (Fehlbetrag)" : (diff > 0 ? "Kassensturz Differenz (Überschuss)" : "Kassensturz")
+        }
+        if balance_after.present?
+          counted = balance_after.to_s.gsub(",", ".").to_f.round(2)
+          expected = (counted - diff).round(2)
+          slip[:expected_amount] = expected
+          slip[:counted_amount] = counted
+        end
+        slip
+      else
+        {}
+      end
     end
 end

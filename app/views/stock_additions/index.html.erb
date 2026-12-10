@@ -9,7 +9,7 @@
   <!-- Scan / Search Card -->
   <div class="bg-white p-6 shadow rounded-lg mb-6">
     <h2 class="text-xl font-bold mb-4 text-[#2C2C2C]">Artikel scannen oder suchen</h2>
-    <%= form_with url: stock_additions_path, method: :get, class: "flex gap-2 mb-2" do |form| %>
+    <%= form_with url: stock_additions_path, method: :get, data: { allow_enter_submit: true }, class: "flex gap-2 mb-2" do |form| %>
       <%= form.text_field :search_query,
             value: (@search_results.present? ? params[:search_query] : ''),
             class: "block w-full rounded-md border-gray-300 shadow-sm focus:border-[#FFD100] focus:ring-[#FFD100] p-2 border",
@@ -27,14 +27,17 @@
           <% @search_results.each do |article| %>
             <li class="p-3 hover:bg-gray-50">
               <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                <div>
-                  <p class="font-bold text-sm text-gray-900"><%= article.name %></p>
-                  <p class="text-xs text-gray-500">
-                    <%= article.sku %> | <%= article.barcode %>
-                    <% if article.variants.any? %>
-                      (<%= article.variants.count %> Varianten: <%= article.variants.map(&:name).join(", ") %>)
-                    <% end %>
-                  </p>
+                <div class="flex items-center gap-3">
+                  <%= article_thumbnail_tag(article) %>
+                  <div>
+                    <p class="font-bold text-sm text-gray-900"><%= article.name %></p>
+                    <p class="text-xs text-gray-500">
+                      <%= article.sku %> | <%= article.barcode %>
+                      <% if article.variants.any? %>
+                        (<%= article.variants.count %> Varianten: <%= article.variants.map(&:name).join(", ") %>)
+                      <% end %>
+                    </p>
+                  </div>
                 </div>
                 <%= link_to "Auswählen",
                       stock_additions_path(add_article_id: article.id),
@@ -71,8 +74,13 @@
             <% @added_articles.each do |article| %>
               <tr class="hover:bg-yellow-50">
                 <td class="px-6 py-4 font-medium text-gray-900 border-r border-gray-100">
-                  <div class="font-bold"><%= article.name %></div>
-                  <div class="text-xs text-gray-400"><%= article.sku %> | <%= article.barcode %></div>
+                  <div class="flex items-center gap-3">
+                    <%= article_thumbnail_tag(article) %>
+                    <div>
+                      <div class="font-bold"><%= article.name %></div>
+                      <div class="text-xs text-gray-400"><%= article.sku %> | <%= article.barcode %></div>
+                    </div>
+                  </div>
                 </td>
                 <% @locations.each do |location| %>
                   <%
@@ -104,10 +112,14 @@
                 <% article.variants.each do |variant| %>
                   <tr class="hover:bg-yellow-50 bg-gray-50">
                     <td class="px-6 py-2 font-medium text-gray-600 border-r border-gray-100 pl-12">
-                      <div class="flex items-center">
-                        <span class="text-gray-400 mr-2">↳</span> <%= variant.name %>
+                      <div class="flex items-center gap-2.5">
+                        <span class="text-gray-400">↳</span>
+                        <%= article_thumbnail_tag(variant, size: :sm, show_placeholder: false) %>
+                        <div>
+                          <div><%= variant.name %></div>
+                          <div class="text-[10px] text-gray-400 font-normal"><%= variant.barcode %></div>
+                        </div>
                       </div>
-                      <div class="text-[10px] text-gray-400 font-normal pl-4"><%= variant.barcode %></div>
                     </td>
                     <% @locations.each do |location| %>
                       <%

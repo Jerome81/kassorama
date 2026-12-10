@@ -22,12 +22,12 @@ class StockAdditionsController < ApplicationController
       query = params[:search_query].strip
       articles_by_self = Article.where(status: 'active')
                                 .where("barcode = ? OR sku = ? OR name LIKE ?", query, query, "%#{query}%")
-                                .includes(:variants)
+                                .includes(:variants, { image_attachment: :blob })
 
       articles_by_variant = Article.where(status: 'active')
                                    .joins(:variants)
                                    .where("variants.barcode = ? OR variants.name LIKE ?", query, "%#{query}%")
-                                   .includes(:variants)
+                                   .includes(:variants, { image_attachment: :blob })
 
       results = (articles_by_self + articles_by_variant).uniq.sort_by(&:name)
 
@@ -56,7 +56,7 @@ class StockAdditionsController < ApplicationController
     @locations = Location.all
     added_ids = session[:stock_addition_article_ids]
     articles_by_id = Article.where(id: added_ids, status: 'active')
-                            .includes(:stocks, variants: :stocks)
+                            .includes(:stocks, { image_attachment: :blob }, variants: [:stocks, { image_attachment: :blob }])
                             .index_by(&:id)
     @added_articles = added_ids.filter_map { |id| articles_by_id[id] }
   end

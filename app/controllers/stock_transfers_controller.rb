@@ -30,7 +30,7 @@ class StockTransfersController < ApplicationController
     @suppliers = Supplier.all.order(:name)
     @selected_supplier_id = params[:supplier_id]
 
-    scope = Article.where(status: 'active').includes(:stocks, :article_category, variants: [:stocks])
+    scope = Article.where(status: 'active').includes(:stocks, :article_category, { image_attachment: :blob }, variants: [:stocks, { image_attachment: :blob }])
     scope = scope.where(supplier_id: @selected_supplier_id) if @selected_supplier_id.present?
 
     # Preload variant sales

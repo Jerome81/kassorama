@@ -4,7 +4,7 @@
     <%= link_to "Zurück", pos_path(@cash_register), class: "rounded-lg py-3 px-5 bg-gray-200 text-[#2C2C2C] block font-bold hover:bg-gray-300 transition" %>
   </div>
 
-  <%= form_with url: save_cash_count_cash_register_path(@cash_register), method: :post, id: "cash-count-form" do %>
+  <%= form_with url: save_cash_count_cash_register_path(@cash_register), method: :post, id: "cash-count-form", data: { turbo: false } do %>
      <%= hidden_field_tag :total_counted, "0.00", id: "hidden_total_counted" %>
   
      <div class="bg-white shadow-lg rounded-2xl p-8 border border-gray-100 mb-8">
@@ -62,6 +62,8 @@
       </div>
   <% end %>
  </div>
+
+ <%= render "shared/print_slip_modal", cash_register: @cash_register %>
  
  <script>
    const expectedAmount = <%= @cash_register.amount || 0 %>;
@@ -120,4 +122,68 @@
          calculateGrandTotal();
       });
    });
+
+   (() => {
+      const cashCountForm = document.getElementById('cash-count-form');
+      if (!cashCountForm) return;
+      let cashCountSubmitting = false;
+      cashCountForm.addEventListener('submit', (event) => {
+         event.preventDefault();
+         if (cashCountSubmitting) return;
+         calculateGrandTotal();
+
+         const submitBtn = cashCountForm.querySelector('input[type="submit"], button[type="submit"]');
+         cashCountSubmitting = true;
+         if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-75', 'cursor-wait');
+         }
+
+         const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+         const csrfToken = csrfMeta ? csrfMeta.content : '';
+         const formData = new FormData(cashCountForm);
+
+         fetch(cashCountForm.action, {
+            method: 'POST',
+            headers: {
+               'Accept': 'application/json',
+               'X-CSRF-Token': csrfToken
+            },
+            body: formData,
+            credentials: 'same-origin'
+         })
+         .then(async (response) => {
+            let data = {};
+            try {
+               data = await response.json();
+            } catch (_) {}
+            return { ok: response.ok, data };
+         })
+         .then(({ ok, data }) => {
+            if (ok && data.success) {
+               const redirectUrl = data.redirect_url || "<%= pos_path(@cash_register) %>";
+               if (data.has_difference && data.receipt_data && typeof window.openPrintSlipModal === 'function') {
+                  window.openPrintSlipModal(data.receipt_data, redirectUrl, data.result_message);
+               } else {
+                  window.location.href = redirectUrl;
+               }
+            } else {
+               cashCountSubmitting = false;
+               if (submitBtn) {
+                  submitBtn.disabled = false;
+                  submitBtn.classList.remove('opacity-75', 'cursor-wait');
+               }
+               alert((data && data.result_message) || 'Kassensturz fehlgeschlagen.');
+            }
+         })
+         .catch((err) => {
+            cashCountSubmitting = false;
+            if (submitBtn) {
+               submitBtn.disabled = false;
+               submitBtn.classList.remove('opacity-75', 'cursor-wait');
+            }
+            alert('Verbindungsfehler: ' + err.message);
+         });
+      });
+   })();
  </script>

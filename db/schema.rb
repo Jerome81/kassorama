@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_03_111000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_08_113000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -120,6 +120,10 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_03_111000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "exported_at"
+    t.integer "order_id"
+    t.integer "transaction_id"
+    t.index ["order_id"], name: "index_entries_on_order_id"
+    t.index ["transaction_id"], name: "index_entries_on_transaction_id"
   end
 
   create_table "inventories", force: :cascade do |t|
@@ -283,6 +287,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_03_111000) do
   add_foreign_key "articles", "suppliers"
   add_foreign_key "articles", "tax_codes"
   add_foreign_key "cash_registers", "locations", column: "stock_location_id"
+  add_foreign_key "entries", "orders", on_delete: :nullify
+  add_foreign_key "entries", "transactions", on_delete: :nullify
   add_foreign_key "inventory_lines", "articles"
   add_foreign_key "inventory_lines", "inventories"
   add_foreign_key "inventory_lines", "locations"

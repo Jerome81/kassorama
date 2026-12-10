@@ -28,10 +28,15 @@
         <% @active_articles.each do |article| %>
           <tr class="hover:bg-yellow-50">
             <td class="px-6 py-4 font-medium text-gray-900 border-r border-gray-100">
-              <div class="font-bold">
-                <%= article.name %>
+              <div class="flex items-center gap-3">
+                <%= article_thumbnail_tag(article) %>
+                <div>
+                  <div class="font-bold">
+                    <%= article.name %>
+                  </div>
+                  <div class="text-xs text-gray-400"><%= article.sku %></div>
+                </div>
               </div>
-              <div class="text-xs text-gray-400"><%= article.sku %></div>
             </td>
             <% @locations.each do |location| %>
               <% 
@@ -66,10 +71,14 @@
              <% article.variants.each do |variant| %>
                  <tr class="hover:bg-yellow-50 bg-gray-50">
                    <td class="px-6 py-2 font-medium text-gray-600 border-r border-gray-100 pl-12">
-                     <div class="flex items-center">
-                       <span class="text-gray-400 mr-2">↳</span> <%= variant.name %>
+                     <div class="flex items-center gap-2.5">
+                       <span class="text-gray-400">↳</span>
+                       <%= article_thumbnail_tag(variant, size: :sm, show_placeholder: false) %>
+                       <div>
+                         <div><%= variant.name %></div>
+                         <div class="text-[10px] text-gray-400 font-normal"><%= variant.barcode %></div>
+                       </div>
                      </div>
-                     <div class="text-[10px] text-gray-400 font-normal pl-4"><%= variant.barcode %></div>
                    </td>
                    <% @locations.each do |location| %>
                      <% 

@@ -1,23 +1,35 @@
 <% content_for :modal do %>
 <div id="parked-orders-modal" class="hidden fixed inset-0 w-full h-full bg-gray-600 bg-opacity-50 z-[9999] grid place-items-center overflow-auto">
-    <div class="relative p-8 border w-96 shadow-lg rounded-md bg-white">
-        <!-- ... existing parked orders content ... -->
-        <div class="mt-3 text-center">
+    <div class="relative p-6 border w-full max-w-xl shadow-lg rounded-md bg-white">
+        <div class="mt-2 text-center">
             <h3 class="text-lg leading-6 font-medium text-gray-900">Zurückgestellte Bestellungen</h3>
-            <div class="mt-2 py-3 max-h-60 overflow-y-auto text-left">
+            <div class="mt-3 py-2 max-h-80 overflow-y-auto text-left">
                 <% @parked_orders.each do |order| %>
-                    <div class="flex justify-between items-center py-3 border-b border-gray-100 last:border-0 cursor-pointer hover:bg-gray-100 transition px-3 rounded-lg" onclick="document.getElementById('restore-btn-<%= order.id %>').click()">
-                        <div>
-                            <div class="font-bold text-sm text-gray-800"><%= order.name %></div>
+                    <div class="flex items-center gap-3 py-3 border-b border-gray-100 last:border-0 hover:bg-gray-100 transition px-3 rounded-lg">
+                        <%= button_to delete_parked_order_pos_path(@cash_register, order_id: order.id),
+                              method: :delete,
+                              title: "Bestellung löschen",
+                              form: { class: "inline-flex shrink-0", data: { turbo_confirm: "Möchten Sie die zurückgestellte Bestellung '#{order.name}' wirklich löschen?" } },
+                              class: "text-red-400 hover:text-red-600 p-2 rounded-full hover:bg-red-50 transition cursor-pointer inline-flex items-center justify-center",
+                              id: "delete-parked-btn-#{order.id}" do %>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                            </svg>
+                        <% end %>
+                        <div class="flex-1 min-w-0 cursor-pointer" onclick="document.getElementById('restore-btn-<%= order.id %>').click()">
+                            <div class="font-bold text-sm text-gray-800 truncate"><%= order.name %></div>
                             <div class="text-xs text-gray-500"><%= order.updated_at.strftime("%d.%m.%Y %H:%M") %></div>
-                            <div class="text-xs text-gray-400"><%= order.order_items.sum(&:quantity) %> Artikel, <%= number_to_currency(order.order_items.sum { |i| i.quantity * i.unit_price }) %></div>
+                            <div class="text-xs text-gray-400"><%= order.order_items.sum(&:quantity) %> Artikel, <%= number_to_currency(order.order_items.sum { |i| i.net_price || (i.quantity * i.unit_price) }) %></div>
                         </div>
-                        <%= button_to "Laden", restore_order_pos_path(@cash_register, order_id: order.id), method: :post, class: "bg-blue-100 hover:bg-blue-200 text-blue-700 text-xs px-2 py-1 rounded font-bold", id: "restore-btn-#{order.id}" %>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <%= button_to "Drucken", print_receipt_pos_path(@cash_register, order_id: order.id, payment_method: "rechnung"), method: :post, form: { class: "inline-flex" }, class: "bg-[#FFD100] hover:bg-yellow-400 text-[#2C2C2C] text-xs px-3 py-1.5 rounded font-bold shadow-sm transition cursor-pointer", id: "print-parked-btn-#{order.id}" %>
+                            <%= button_to "Laden", restore_order_pos_path(@cash_register, order_id: order.id), method: :post, form: { class: "inline-flex" }, class: "bg-blue-100 hover:bg-blue-200 text-blue-700 text-xs px-3 py-1.5 rounded font-bold transition cursor-pointer", id: "restore-btn-#{order.id}" %>
+                        </div>
                     </div>
                 <% end %>
             </div>
             <div class="items-center px-4 py-3">
-                <button id="ok-btn" onclick="document.getElementById('parked-orders-modal').classList.add('hidden')" class="px-4 py-2 bg-gray-200 text-gray-800 text-base font-medium rounded-md w-full shadow-sm hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                <button id="ok-btn" onclick="document.getElementById('parked-orders-modal').classList.add('hidden')" class="px-4 py-2 bg-gray-200 text-gray-800 text-base font-medium rounded-md w-full shadow-sm hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-300 cursor-pointer">
                     Schließen
                 </button>
             </div>
@@ -354,11 +366,10 @@
                   input.select();
               }, 100);
 
-              // Handle Enter key
+              // Handle Escape key (do not submit on Enter)
               input.onkeydown = function(e) {
                   if (e.key === 'Enter') {
                       e.preventDefault();
-                      confirmParkOrder();
                   } else if (e.key === 'Escape') {
                       document.getElementById('park-order-modal').classList.add('hidden');
                   }
@@ -387,11 +398,26 @@
 
       <!-- Search Bar -->
       <div class="bg-white p-3 shadow rounded-lg mb-3 shrink-0">
-        <%= form_with url: add_item_pos_path(@cash_register, section_id: params[:section_id]), method: :post, class: "flex gap-2" do |form| %>
-          <%= form.text_field :query, class: "block w-full rounded-md border-gray-300 shadow-sm focus:border-[#FFD100] focus:ring-[#FFD100] sm:text-lg p-2 border", placeholder: "Barcode scannen oder SKU eingeben", autofocus: true %>
+        <%= form_with url: add_item_pos_path(@cash_register, section_id: params[:section_id]), method: :post, id: "pos-search-form", data: { allow_enter_submit: true }, class: "flex gap-2" do |form| %>
+          <%= form.text_field :query, id: "pos-search-input", data: { allow_enter_submit: true }, class: "block w-full rounded-md border-gray-300 shadow-sm focus:border-[#FFD100] focus:ring-[#FFD100] sm:text-lg p-2 border", placeholder: "Barcode scannen oder SKU eingeben", autofocus: true %>
           <%= form.submit "Hinzufügen", class: "bg-[#2C2C2C] text-white px-6 py-2 rounded-md font-bold hover:bg-black transition" %>
         <% end %>
       </div>
+      <script>
+        (() => {
+          const searchInput = document.getElementById("pos-search-input");
+          const searchForm = document.getElementById("pos-search-form");
+          if (searchInput && searchForm && !searchInput.dataset.enterSubmitBound) {
+            searchInput.dataset.enterSubmitBound = "true";
+            searchInput.addEventListener("keydown", (event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                searchForm.requestSubmit();
+              }
+            });
+          }
+        })();
+      </script>
 
       <!-- Sections Tabs -->
       <% if params[:search_query].present? %>

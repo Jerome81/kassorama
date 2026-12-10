@@ -13,7 +13,7 @@
       <div class="bg-white p-6 shadow rounded-lg mb-6">
         <h2 class="text-xl font-bold mb-4">Bestand hinzufügen</h2>
         <!-- Search Form -->
-        <%= form_with url: location_path(@location), method: :get, class: "flex gap-2 mb-4" do |form| %>
+        <%= form_with url: location_path(@location), method: :get, data: { allow_enter_submit: true }, class: "flex gap-2 mb-4" do |form| %>
           <%= form.text_field :search_query, value: (@search_results.present? ? '' : params[:search_query]), class: "block w-full rounded-md border-gray-300 shadow-sm focus:border-[#FFD100] focus:ring-[#FFD100] p-2 border", placeholder: "Barcode scannen, SKU oder Name", autofocus: @search_results.blank? %>
           <%= form.submit "Suchen", class: "bg-[#2C2C2C] text-white px-4 py-2 rounded font-bold hover:bg-black cursor-pointer" %>
         <% end %>

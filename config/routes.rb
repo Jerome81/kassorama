@@ -9,6 +9,7 @@ Rails.application.routes.draw do
   resources :users do
     member do
       post :generate_image
+      delete :remove_image
     end
     collection do
       post :gemini_settings
@@ -62,6 +63,8 @@ Rails.application.routes.draw do
   resources :cash_registers do
     member do
       get :transactions
+      delete :undo_order
+      delete :undo_transaction
       get :cash_count
       post :save_cash_count
     end
@@ -86,6 +89,7 @@ Rails.application.routes.draw do
       post :process_withdrawal
       post :park_order
       post :restore_order
+      delete :delete_parked_order
       post :update_item_discount
     end
   end
@@ -96,6 +100,7 @@ Rails.application.routes.draw do
       get "pos/registers", to: "pos#registers"
       get "pos/bootstrap", to: "pos#bootstrap"
       post "pos/sync", to: "pos#sync"
+      post "pos/undo", to: "pos#undo"
     end
   end
 

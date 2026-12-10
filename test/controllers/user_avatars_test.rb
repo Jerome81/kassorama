@@ -155,14 +155,30 @@ class UserAvatarsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, generate_image_user_path(user_with_img)
     assert_includes response.body, generate_image_user_path(@admin)
+    assert_includes response.body, remove_image_user_path(user_with_img)
+    assert_not_includes response.body, remove_image_user_path(@admin)
     assert_includes response.body, "Gemini Bildgenerierung"
 
     get user_url(user_with_img)
     assert_response :success
     assert_includes response.body, generate_image_user_path(user_with_img)
+    assert_includes response.body, remove_image_user_path(user_with_img)
 
     get edit_user_url(user_with_img)
     assert_response :success
     assert_includes response.body, generate_image_user_path(user_with_img)
+    assert_includes response.body, remove_image_user_path(user_with_img)
+  end
+
+  test "remove_image purges attached user avatar" do
+    sign_in_as(@admin)
+    user = User.create!(name: "Tim Turtle", pin: "9999", role: "Front")
+    user.image.attach(io: StringIO.new(SAMPLE_PNG), filename: "turtle.png", content_type: "image/png")
+    assert user.image.attached?
+
+    delete remove_image_user_url(user)
+    assert_redirected_to user_url(user)
+    assert_not user.reload.image.attached?
+    assert_includes flash[:notice].to_s, "entfernt"
   end
 end

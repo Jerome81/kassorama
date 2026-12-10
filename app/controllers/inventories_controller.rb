@@ -8,7 +8,9 @@ class InventoriesController < ApplicationController
 
   # GET /inventories/1 or /inventories/1.json
   def show
-    @active_articles = Article.where(status: 'active').includes(:variants).order(:name)
+    @active_articles = Article.where(status: 'active')
+                              .includes({ image_attachment: :blob }, variants: { image_attachment: :blob })
+                              .order(:name)
     @locations = Location.all.order(:name)
     # Pre-fetch existing lines for efficient access: { [article_id, variant_id, location_id] => line }
     @inventory_lines = {}

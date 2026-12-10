@@ -6,13 +6,11 @@
       <span class="font-bold text-[#2C2C2C]"><%= number_to_currency(@cash_register.amount || 0, unit: 'CHF') %></span>
     </p>
 
-    <%= form_with url: process_withdrawal_pos_path(@cash_register), method: :post, class: "space-y-6" do |form| %>
+    <%= form_with url: process_withdrawal_pos_path(@cash_register), method: :post, id: "withdraw-cash-form", data: { turbo: false }, class: "space-y-6" do |form| %>
       
-      <% if flash[:alert] %>
-        <div class="bg-red-50 text-red-500 p-3 rounded text-sm mb-4">
-          <%= flash[:alert] %>
-        </div>
-      <% end %>
+      <div id="withdraw-error-box" class="<%= flash[:alert].present? ? '' : 'hidden' %> bg-red-50 text-red-500 p-3 rounded text-sm mb-4">
+        <%= flash[:alert] %>
+      </div>
 
       <div class="text-left">
         <label class="block text-sm font-medium text-gray-700 mb-1">Betrag</label>
@@ -61,3 +59,96 @@
     <% end %>
   </div>
 </div>
+
+<%= render "shared/print_slip_modal", cash_register: @cash_register %>
+
+<script>
+(() => {
+  const form = document.getElementById('withdraw-cash-form');
+  const errorBox = document.getElementById('withdraw-error-box');
+  if (!form) return;
+
+  let submitting = false;
+  let lastSubmitter = null;
+
+  form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      lastSubmitter = btn;
+    });
+  });
+
+  function showWithdrawError(msg) {
+    if (!errorBox) return;
+    errorBox.textContent = msg;
+    errorBox.classList.remove('hidden');
+  }
+
+  function clearWithdrawError() {
+    if (!errorBox) return;
+    errorBox.textContent = '';
+    errorBox.classList.add('hidden');
+  }
+
+  function setSubmitting(active) {
+    submitting = active;
+    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((btn) => {
+      btn.disabled = active;
+      btn.classList.toggle('opacity-75', active);
+      btn.classList.toggle('cursor-wait', active);
+    });
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    clearWithdrawError();
+
+    const submitter = event.submitter || lastSubmitter;
+    const formData = new FormData(form);
+    if (submitter && submitter.name) {
+      formData.set(submitter.name, submitter.value);
+    }
+
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.content : '';
+
+    setSubmitting(true);
+    fetch(form.action, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'X-CSRF-Token': csrfToken
+      },
+      body: formData,
+      credentials: 'same-origin'
+    })
+    .then(async (response) => {
+      let data = {};
+      try {
+        data = await response.json();
+      } catch (_) {}
+      return { ok: response.ok, data };
+    })
+    .then(({ ok, data }) => {
+      if (ok && data.success) {
+        if (data.receipt_data && typeof window.openPrintSlipModal === 'function') {
+          window.openPrintSlipModal(
+            data.receipt_data,
+            data.redirect_url || "<%= pos_path(@cash_register) %>",
+            data.result_message
+          );
+        } else {
+          window.location.href = data.redirect_url || "<%= pos_path(@cash_register) %>";
+        }
+      } else {
+        setSubmitting(false);
+        showWithdrawError(data.result_message || 'Entnahme fehlgeschlagen.');
+      }
+    })
+    .catch((err) => {
+      setSubmitting(false);
+      showWithdrawError('Verbindungsfehler: ' + err.message);
+    });
+  });
+})();
+</script>

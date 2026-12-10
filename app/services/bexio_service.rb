@@ -95,7 +95,22 @@ class BexioService
 
       begin
         send_manual_entry(booking_date, "Tagesumsatz #{date_label}", lines)
-        Entry.where(id: daily_entries.map(&:id)).update_all(exported_at: Time.current)
+        exported_time = Time.current
+        Entry.where(id: daily_entries.map(&:id)).update_all(exported_at: exported_time)
+
+        order_ids = daily_entries.filter_map(&:order_id)
+        daily_entries.each do |entry|
+          next if entry.order_id.present?
+          if (m = entry.reference_number.to_s.match(/\A(\d+)\//))
+            order_ids << m[1].to_i
+          end
+        end
+        order_ids.uniq!
+        Order.where(id: order_ids, exported: nil).update_all(exported: exported_time) if order_ids.any?
+
+        transaction_ids = daily_entries.filter_map(&:transaction_id).uniq
+        Transaction.where(id: transaction_ids, exported: nil).update_all(exported: exported_time) if transaction_ids.any?
+
         exported_days += 1
         exported_entries += daily_entries.size
       rescue => e
