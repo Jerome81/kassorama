@@ -179,5 +179,71 @@ class UiFeedbackImprovementsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, @article.name
     assert_includes response.body, other.name
   end
+
+  test "POS order list allows clicking quantity to edit directly via keyboard" do
+    simple_article = Article.create!(
+      name: "Kaffee",
+      sku: "KAF-QTY-1",
+      barcode: "400000000123",
+      price: 4.50,
+      price_type: "fixed",
+      status: "active",
+      tax_code: @tax
+    )
+    free_article = Article.create!(
+      name: "Spezialpreis",
+      sku: "FREE-QTY-1",
+      barcode: "400000000124",
+      price: 10.0,
+      price_type: "free",
+      status: "active",
+      tax_code: @tax
+    )
+
+    post add_item_pos_path(@register), params: { query: simple_article.sku }
+    assert_redirected_to pos_path(@register)
+
+    order = @register.orders.pending.last
+    item = order.order_items.find_by!(article: simple_article)
+    assert_equal 1, item.quantity
+
+    get pos_path(@register)
+    assert_response :success
+    assert_select "span[data-qty-display='true'][data-item-id='#{item.id}'][data-current-qty='1'][onclick='startInlineQtyEdit(this)']", text: "1"
+    assert_select "form#item-quantity-form[action='#{update_item_quantity_pos_path(@register)}']", count: 1
+    assert_includes response.body, "window.startInlineQtyEdit"
+
+    # Set explicit quantity to 7
+    patch update_item_quantity_pos_path(@register), params: { item_id: item.id, quantity: "7" }
+    assert_redirected_to pos_path(@register)
+    item.reload
+    assert_equal 7, item.quantity
+    assert_in_delta 31.50, item.gross_price.to_f, 0.001
+    assert_in_delta 31.50, item.net_price.to_f, 0.001
+
+    # Invalid quantity is ignored
+    patch update_item_quantity_pos_path(@register), params: { item_id: item.id, quantity: "-3" }
+    assert_redirected_to pos_path(@register)
+    assert_equal 7, item.reload.quantity
+
+    patch update_item_quantity_pos_path(@register), params: { item_id: item.id, quantity: "abc" }
+    assert_redirected_to pos_path(@register)
+    assert_equal 7, item.reload.quantity
+
+    # Setting quantity to 0 removes the item
+    patch update_item_quantity_pos_path(@register), params: { item_id: item.id, quantity: "0" }
+    assert_redirected_to pos_path(@register)
+    assert_nil OrderItem.find_by(id: item.id)
+
+    # Free-price item stays fixed at 1 and is not inline-editable
+    post save_free_price_item_pos_path(@register), params: { article_id: free_article.id, price: 12.0 }
+    free_item = order.order_items.find_by!(article: free_article)
+    get pos_path(@register)
+    assert_response :success
+    assert_select "span[data-qty-display='true'][data-item-id='#{free_item.id}']", count: 0
+
+    patch update_item_quantity_pos_path(@register), params: { item_id: free_item.id, quantity: "5" }
+    assert_equal 1, free_item.reload.quantity
+  end
 end
 

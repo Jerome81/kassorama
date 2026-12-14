@@ -241,6 +241,30 @@ class TransactionUndoTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, undo_transaction_cash_register_path(@register, transaction_id: reconciliation.id)
   end
 
+  test "transactions view uses custom credit card warning popup for card orders" do
+    card_order = @register.orders.create!(status: "completed", payment_method: "card", total_amount: 10.0, user_name: @user.name)
+    card_order.order_items.create!(article: @article, quantity: 2, unit_price: 5.0, gross_price: 10.0, discount: 0, net_price: 10.0)
+
+    cash_order = @register.orders.create!(status: "completed", payment_method: "cash", total_amount: 5.0, user_name: @user.name)
+    cash_order.order_items.create!(article: @article, quantity: 1, unit_price: 5.0, gross_price: 5.0, discount: 0, net_price: 5.0)
+
+    get transactions_cash_register_url(@register)
+    assert_response :success
+
+    assert_select "#card-undo-confirm-modal", count: 1
+    assert_includes response.body, "Die Kreditkarten Zahlung wird durch das Löschen der Buchung NICHT rückgängig gemacht. Wenn diese rückgängig gemacht werden soll, bitte die Geschäftsleitung informieren."
+    assert_select "#card-undo-cancel-btn", text: "Abbrechen"
+    assert_select "#card-undo-confirm-btn", text: "Transaktion löschen"
+
+    # Card order uses custom modal trigger rather than turbo_confirm
+    assert_select "form#undo-card-form-#{card_order.id}[data-card-undo-confirm='true']", count: 1
+    assert_select "form#undo-card-form-#{card_order.id} button[type='button'][onclick=\"openCardUndoModal('undo-card-form-#{card_order.id}')\"]", count: 1
+    assert_select "form#undo-card-form-#{card_order.id}[data-turbo-confirm]", count: 0
+
+    # Cash order keeps standard turbo_confirm
+    assert_select "form[action='#{undo_order_cash_register_path(@register, order_id: cash_order.id)}'][data-turbo-confirm]", count: 1
+  end
+
   test "API undo endpoint and offline sync undo events work and enforce Bexio export protection" do
     # 1. Create order and removal via sync API
     post "/api/v1/pos/sync", params: {

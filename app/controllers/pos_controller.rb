@@ -114,14 +114,27 @@ class PosController < ApplicationController
 
   def update_item_quantity
     @item = @order.order_items.find(params[:item_id])
-    change = params[:change].to_i
-    new_quantity = @item.quantity + change
-    
+    if params.key?(:quantity)
+      raw_quantity = params[:quantity].to_s.strip
+      unless raw_quantity.match?(/\A\d+\z/)
+        redirect_to pos_path(@cash_register, section_id: params[:section_id])
+        return
+      end
+      new_quantity = raw_quantity.to_i
+    else
+      change = params[:change].to_i
+      new_quantity = @item.quantity + change
+    end
+
+    if @item.article.price_type == 'free' && new_quantity > 1
+      new_quantity = 1
+    end
+
     if new_quantity > 0
       @item.assign_attributes(quantity: new_quantity)
       @item.gross_price = @item.quantity * @item.unit_price
       @item.discount ||= 0
-      @item.net_price = @item.gross_price - @item.discount
+      @item.net_price = [@item.gross_price - @item.discount, 0].max
       @item.save!
     else
       @item.destroy

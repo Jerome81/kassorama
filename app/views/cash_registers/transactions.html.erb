@@ -1,3 +1,77 @@
+<% content_for :modal do %>
+<div id="card-undo-confirm-modal" class="hidden fixed inset-0 w-full h-full bg-gray-600 bg-opacity-50 z-[9999] grid place-items-center p-4">
+  <div class="bg-white p-6 rounded-lg shadow-xl w-full max-w-lg text-center">
+    <h3 class="text-xl font-bold text-[#2C2C2C] mb-4">Transaktion löschen?</h3>
+    <p class="text-base text-gray-700 bg-red-50 border border-red-200 rounded-lg p-4 mb-6 leading-relaxed">
+      Die Kreditkarten Zahlung wird durch das Löschen der Buchung NICHT rückgängig gemacht. Wenn diese rückgängig gemacht werden soll, bitte die Geschäftsleitung informieren.
+    </p>
+    <div class="grid grid-cols-2 gap-3">
+      <button type="button" id="card-undo-cancel-btn" onclick="closeCardUndoModal()" class="px-4 py-3 bg-gray-200 hover:bg-gray-300 text-[#2C2C2C] font-bold rounded-lg transition cursor-pointer">
+        Abbrechen
+      </button>
+      <button type="button" id="card-undo-confirm-btn" onclick="confirmCardUndoModal()" class="px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow-sm transition cursor-pointer">
+        Transaktion löschen
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  let pendingCardUndoFormId = null;
+
+  window.openCardUndoModal = function(formId) {
+    pendingCardUndoFormId = formId;
+    const modal = document.getElementById("card-undo-confirm-modal");
+    if (modal) modal.classList.remove("hidden");
+  };
+
+  window.closeCardUndoModal = function() {
+    pendingCardUndoFormId = null;
+    const modal = document.getElementById("card-undo-confirm-modal");
+    if (modal) modal.classList.add("hidden");
+  };
+
+  window.confirmCardUndoModal = function() {
+    const formId = pendingCardUndoFormId;
+    window.closeCardUndoModal();
+    if (!formId) return;
+    const form = document.getElementById(formId);
+    if (form) {
+      if (typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+    }
+  };
+
+  const modal = document.getElementById("card-undo-confirm-modal");
+  if (modal && !modal.dataset.backdropBound) {
+    modal.dataset.backdropBound = "true";
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) {
+        window.closeCardUndoModal();
+      }
+    });
+  }
+
+  if (!window.__cardUndoModalEscAttached) {
+    window.__cardUndoModalEscAttached = true;
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        const m = document.getElementById("card-undo-confirm-modal");
+        if (m && !m.classList.contains("hidden")) {
+          event.preventDefault();
+          window.closeCardUndoModal();
+        }
+      }
+    });
+  }
+})();
+</script>
+<% end %>
+
 <div class="w-full">
   <div class="flex justify-between items-center mb-8">
     <h1 class="font-bold text-4xl text-[#2C2C2C]">Transaktionen: <%= @cash_register.name %></h1>
@@ -37,14 +111,28 @@
                   <td class="px-3 py-4 text-center whitespace-nowrap">
                     <% if row[:can_delete] %>
                       <% delete_path = type == 'order' ? undo_order_cash_register_path(@cash_register, order_id: obj.id) : undo_transaction_cash_register_path(@cash_register, transaction_id: obj.id) %>
-                      <%= button_to delete_path,
-                            method: :delete,
-                            title: "Transaktion rückgängig machen",
-                            form: { data: { turbo_confirm: "Möchten Sie diese Transaktion wirklich rückgängig machen?" } },
-                            class: "text-red-400 hover:text-red-600 p-2 rounded-full hover:bg-red-50 transition cursor-pointer inline-flex items-center justify-center" do %>
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                        </svg>
+                      <% is_card_order = type == 'order' && obj.payment_method.to_s.downcase == 'card' %>
+                      <% if is_card_order %>
+                        <%= form_with url: delete_path, method: :delete, id: "undo-card-form-#{obj.id}", class: "inline-flex", data: { card_undo_confirm: "true" } do %>
+                          <button type="button"
+                                  title="Transaktion rückgängig machen"
+                                  onclick="openCardUndoModal('undo-card-form-<%= obj.id %>')"
+                                  class="text-red-400 hover:text-red-600 p-2 rounded-full hover:bg-red-50 transition cursor-pointer inline-flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                            </svg>
+                          </button>
+                        <% end %>
+                      <% else %>
+                        <%= button_to delete_path,
+                              method: :delete,
+                              title: "Transaktion rückgängig machen",
+                              form: { data: { turbo_confirm: "Möchten Sie diese Transaktion wirklich rückgängig machen?" } },
+                              class: "text-red-400 hover:text-red-600 p-2 rounded-full hover:bg-red-50 transition cursor-pointer inline-flex items-center justify-center" do %>
+                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                          </svg>
+                        <% end %>
                       <% end %>
                     <% end %>
                   </td>
