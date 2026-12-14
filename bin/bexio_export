@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.rbenv/shims:$HOME/.asdf/shims:$HOME/.local/bin:$PATH"
+
+# Load production environment variables (e.g. SECRET_KEY_BASE, RAILS_ENV) when running in production
+if [[ -r "$APP_DIR/.env.production" && ( -z "${RAILS_ENV:-}" || "${RAILS_ENV:-}" == "production" ) ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$APP_DIR/.env.production"
+  set +a
+fi
+
+export RAILS_ENV="${RAILS_ENV:-production}"
+LOCK_FILE="$APP_DIR/tmp/pids/bexio_export.lock"
+mkdir -p "$(dirname "$LOCK_FILE")" "$APP_DIR/log"
+
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+  echo "[$(date -Is)] Another Bexio export is already running; exiting." >&2
+  exit 0
+fi
+
+cd "$APP_DIR"
+echo "[$(date -Is)] Starting Kassorama Bexio export (RAILS_ENV=$RAILS_ENV)..."
+if [[ $# -ge 1 ]]; then
+  bundle exec rails "bexio:export[$1]"
+else
+  bundle exec rails bexio:export
+fi
+echo "[$(date -Is)] Bexio export finished."
+
