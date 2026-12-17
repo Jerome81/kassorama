@@ -321,7 +321,7 @@
       <div class="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
         <div id="print-receipt-progress" class="bg-[#FFD100] h-2 transition-all duration-1000 ease-linear" style="width: 100%;"></div>
       </div>
-      <div class="text-xs text-gray-400 mt-1">Schliesst automatisch in <span id="print-receipt-countdown">10</span>s</div>
+      <div class="text-xs text-gray-400 mt-1">Schliesst automatisch in <span id="print-receipt-countdown">60</span>s</div>
     </div>
 
     <div class="grid grid-cols-2 gap-4">
@@ -459,7 +459,7 @@
       printCancelBtn.disabled = false;
     }
 
-    const durationSeconds = 10;
+    const durationSeconds = 60;
     let remainingSeconds = durationSeconds;
     if (printCountdown) printCountdown.textContent = String(remainingSeconds);
     if (printProgress) {
