@@ -166,10 +166,11 @@ class BexioService
     end
 
     prepared_entries.map do |entry_line|
+      reference_nr = fetch_next_ref_nr
       payload = {
         type: "manual_single_entry",
         date: date.to_s,
-        reference_nr: description,
+        reference_nr: reference_nr,
         entries: [entry_line]
       }
 
@@ -204,6 +205,22 @@ class BexioService
       JSON.parse(response.body)
     else
       raise "Bexio-Steuercodes konnten nicht geladen werden: #{response.code} - #{response.body}"
+    end
+  end
+
+  def fetch_next_ref_nr
+    # GET /3.0/accounting/manual_entries/next_ref_nr
+    url = "#{BEXIO_API_URL_30}/accounting/manual_entries/next_ref_nr"
+    response = request(:get, url)
+
+    if response.code.to_i == 200
+      data = JSON.parse(response.body)
+      next_ref_nr = data['next_ref_nr']
+      raise "Bexio-Belegnummer konnte nicht gelesen werden: #{response.body}" if next_ref_nr.blank?
+
+      next_ref_nr
+    else
+      raise "Nächste Bexio-Belegnummer konnte nicht geladen werden: #{response.code} - #{response.body}"
     end
   end
 

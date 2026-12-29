@@ -231,11 +231,45 @@ class PosController < ApplicationController
     final_total = @order.order_items.sum(:net_price)
     
     payment_method = params[:payment_method]
-    voucher_amount = params[:voucher_amount].to_f
-    voucher_info = params[:voucher_code]
-    if voucher_amount > 0
-       voucher_info = [voucher_info, "Betrag: #{helpers.number_to_currency(voucher_amount)}"].compact.join(" - ")
+    vouchers_data = []
+    if params[:vouchers_json].present?
+      begin
+        parsed = JSON.parse(params[:vouchers_json])
+        if parsed.is_a?(Array)
+          parsed.each do |entry|
+            next unless entry.is_a?(Hash)
+            amt = entry["amount"].to_s.tr(",", ".").to_f.round(2)
+            next unless amt > 0
+            vouchers_data << { code: entry["code"].to_s.strip, amount: amt }
+          end
+        end
+      rescue JSON::ParserError
+        vouchers_data = []
+      end
     end
+
+    if vouchers_data.any?
+      voucher_amount = vouchers_data.sum { |v| v[:amount] }.round(2)
+      voucher_code = vouchers_data.map { |v| v[:code] }.reject(&:blank?).join(", ")
+    else
+      voucher_amount = params[:voucher_amount].to_f.round(2)
+      voucher_code = params[:voucher_code].to_s.strip
+      if voucher_amount > 0
+        vouchers_data << { code: voucher_code, amount: voucher_amount }
+      end
+    end
+
+    voucher_parts = []
+    if vouchers_data.size > 1
+      per_voucher = vouchers_data.map do |v|
+        v[:code].present? ? format("%s (CHF %.2f)", v[:code], v[:amount]) : format("Gutschein (CHF %.2f)", v[:amount])
+      end
+      voucher_parts << per_voucher.join(", ")
+    elsif voucher_code.present?
+      voucher_parts << voucher_code
+    end
+    voucher_parts << format("Betrag: CHF %.2f", voucher_amount) if voucher_amount > 0
+    voucher_info = voucher_parts.join(" - ")
 
     print "Payment:", payment_method, "\n"
     print "Terminal IP:", @cash_register.terminal_ip, "\n"
@@ -341,6 +375,15 @@ class PosController < ApplicationController
           payment_method: payment_method,
           user_name: current_user.name
         )
+
+        redeemed_at = Time.current
+        vouchers_data.each do |v|
+          @order.vouchers.create!(
+            code: v[:code].presence,
+            amount: v[:amount],
+            redeemed_at: redeemed_at
+          )
+        end
         
         # Update Cash Register Amount if Cash Payment
         if payment_method == 'cash'
@@ -402,7 +445,7 @@ class PosController < ApplicationController
          subtotal: total_gross.to_f.round(2),
          total_discount: discount_amount.to_f.round(2),
          voucher_amount: voucher_amount.to_f.round(2),
-         voucher_code: params[:voucher_code].to_s,
+         voucher_code: voucher_code.to_s,
          total_amount: to_pay,
          amount_tendered: tendered.to_f.round(2),
          change: change,
@@ -598,7 +641,12 @@ class PosController < ApplicationController
   end
 
   def withdraw_cash
-    # Displays the form
+    is_prefetch = [
+      request.headers["X-Sec-Purpose"],
+      request.headers["Sec-Purpose"],
+      request.headers["Purpose"]
+    ].compact.any? { |v| v.to_s.downcase.include?("prefetch") }
+    PrinterClient.try_open_drawer(@cash_register) unless is_prefetch
   end
 
   def process_withdrawal
@@ -657,7 +705,6 @@ class PosController < ApplicationController
         )
       end
       
-      PrinterClient.try_open_drawer(@cash_register)
       notice_msg = "#{helpers.number_to_currency(amount)} erfolgreich an #{target_register.name} übertragen."
       default_transfer_reason = "Nach #{target_register.name} verschieben"
       slip_reason = if reason.present? && reason != default_transfer_reason
@@ -739,7 +786,6 @@ class PosController < ApplicationController
       )
     end
     
-    PrinterClient.try_open_drawer(@cash_register)
     notice_msg = "#{helpers.number_to_currency(amount)} erfolgreich entnommen."
     slip_data = {
       type: "withdrawal",

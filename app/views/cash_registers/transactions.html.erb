@@ -191,6 +191,9 @@
                   <td class="px-6 py-4 text-right text-orange-600">
                      <% if type == 'order' && obj.voucher_amount > 0 %>
                         -<%= number_to_currency(obj.voucher_amount, unit: "CHF", format: "%n %u") %>
+                        <% if obj.voucher_code.present? %>
+                          <div class="text-xs text-gray-500"><%= obj.voucher_code %></div>
+                        <% end %>
                      <% else %>
                         -
                      <% end %>

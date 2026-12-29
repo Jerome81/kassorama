@@ -3,6 +3,7 @@ class Order < ApplicationRecord
   has_many :order_items, dependent: :destroy
   has_many :articles, through: :order_items
   has_many :entries, dependent: :nullify
+  has_many :vouchers, dependent: :destroy
 
   accepts_nested_attributes_for :order_items
   

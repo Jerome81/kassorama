@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_08_113000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_29_103000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -279,6 +279,17 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_08_113000) do
     t.index ["article_id"], name: "index_variants_on_article_id"
   end
 
+  create_table "vouchers", force: :cascade do |t|
+    t.integer "order_id", null: false
+    t.string "code"
+    t.decimal "amount", precision: 10, scale: 2, null: false
+    t.datetime "redeemed_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code"], name: "index_vouchers_on_code"
+    t.index ["order_id"], name: "index_vouchers_on_order_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "article_sections", "articles"
@@ -303,4 +314,5 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_08_113000) do
   add_foreign_key "stocks", "variants"
   add_foreign_key "transactions", "cash_registers"
   add_foreign_key "variants", "articles"
+  add_foreign_key "vouchers", "orders"
 end

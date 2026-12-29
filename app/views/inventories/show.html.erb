@@ -14,6 +14,27 @@
     </div>
   </div>
 
+  <div class="mb-4 flex items-center gap-3">
+    <div class="relative flex-1 max-w-md">
+      <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+        <svg class="w-4 h-4 text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
+          <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"/>
+        </svg>
+      </div>
+      <input type="text"
+             id="inventory-search-input"
+             placeholder="Suchen (Name, SKU, Barcode)..."
+             class="block w-full pl-10 pr-10 py-2 text-sm text-gray-900 border border-gray-300 rounded-lg bg-white focus:ring-[#FFD100] focus:border-[#FFD100]"
+             autocomplete="off">
+      <button type="button"
+              id="inventory-search-clear"
+              class="hidden absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 font-bold text-lg leading-none"
+              aria-label="Suche zurücksetzen"
+              title="Suche zurücksetzen">&times;</button>
+    </div>
+    <span id="inventory-search-count" class="text-sm text-gray-500 hidden"></span>
+  </div>
+
   <div class="overflow-x-auto shadow-md rounded-lg mt-4 bg-white border border-gray-200">
     <table class="w-full text-sm text-left text-gray-500">
       <thead class="text-xs text-white uppercase bg-[#2C2C2C] sticky top-0">
@@ -24,9 +45,13 @@
           <% end %>
         </tr>
       </thead>
-      <tbody class="divide-y divide-gray-200">
+      <tbody class="divide-y divide-gray-200" id="inventory-table-body">
         <% @active_articles.each do |article| %>
-          <tr class="hover:bg-yellow-50">
+          <tr class="hover:bg-yellow-50 inventory-article-row"
+              data-article-id="<%= article.id %>"
+              data-search-name="<%= article.name.to_s.downcase %>"
+              data-search-sku="<%= article.sku.to_s.downcase %>"
+              data-search-barcode="<%= article.barcode.to_s.downcase %>">
             <td class="px-6 py-4 font-medium text-gray-900 border-r border-gray-100">
               <div class="flex items-center gap-3">
                 <%= article_thumbnail_tag(article) %>
@@ -69,7 +94,10 @@
           <!-- Variant Rows -->
           <% if article.variants.any? %>
              <% article.variants.each do |variant| %>
-                 <tr class="hover:bg-yellow-50 bg-gray-50">
+                 <tr class="hover:bg-yellow-50 bg-gray-50 inventory-variant-row"
+                     data-parent-article-id="<%= article.id %>"
+                     data-search-name="<%= variant.name.to_s.downcase %>"
+                     data-search-barcode="<%= variant.barcode.to_s.downcase %>">
                    <td class="px-6 py-2 font-medium text-gray-600 border-r border-gray-100 pl-12">
                      <div class="flex items-center gap-2.5">
                        <span class="text-gray-400">↳</span>
@@ -111,6 +139,11 @@
           <% end %>
 
         <% end %>
+        <tr id="inventory-no-results" class="hidden">
+          <td colspan="<%= @locations.size + 1 %>" class="px-6 py-8 text-center text-gray-500">
+            Keine Artikel gefunden.
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>
@@ -194,7 +227,133 @@
       }
     }
 
+    function filterInventoryRows(rawQuery) {
+      const query = (rawQuery || "").trim().toLowerCase();
+      const articleRows = Array.from(document.querySelectorAll(".inventory-article-row"));
+      const variantRows = Array.from(document.querySelectorAll(".inventory-variant-row"));
+      const noResultsRow = document.getElementById("inventory-no-results");
+      const clearBtn = document.getElementById("inventory-search-clear");
+      const countEl = document.getElementById("inventory-search-count");
+
+      if (clearBtn) clearBtn.classList.toggle("hidden", query.length === 0);
+
+      if (!query) {
+        articleRows.forEach(row => row.classList.remove("hidden"));
+        variantRows.forEach(row => row.classList.remove("hidden"));
+        if (noResultsRow) noResultsRow.classList.add("hidden");
+        if (countEl) countEl.classList.add("hidden");
+        return;
+      }
+
+      const variantsByArticle = new Map();
+      variantRows.forEach(row => {
+        const pid = row.dataset.parentArticleId;
+        if (!variantsByArticle.has(pid)) variantsByArticle.set(pid, []);
+        variantsByArticle.get(pid).push(row);
+      });
+
+      const exactBarcodeMatches = new Set();
+      const exactSkuMatches = new Set();
+
+      articleRows.forEach(row => {
+        const aid = row.dataset.articleId;
+        if (row.dataset.searchBarcode && row.dataset.searchBarcode === query) {
+          exactBarcodeMatches.add(aid);
+        }
+        if (row.dataset.searchSku && row.dataset.searchSku === query) {
+          exactSkuMatches.add(aid);
+        }
+      });
+      variantRows.forEach(row => {
+        if (row.dataset.searchBarcode && row.dataset.searchBarcode === query) {
+          exactBarcodeMatches.add(row.dataset.parentArticleId);
+        }
+      });
+
+      let visibleArticles = 0;
+
+      articleRows.forEach(row => {
+        const aid = row.dataset.articleId;
+        const vRows = variantsByArticle.get(aid) || [];
+
+        let showArticle = false;
+        if (exactBarcodeMatches.size > 0) {
+          const articleBarcodeExact = row.dataset.searchBarcode === query;
+          const matchingVariants = vRows.filter(vr => vr.dataset.searchBarcode === query);
+          if (articleBarcodeExact) {
+            showArticle = true;
+            vRows.forEach(vr => vr.classList.remove("hidden"));
+          } else if (matchingVariants.length > 0) {
+            showArticle = true;
+            vRows.forEach(vr => vr.classList.toggle("hidden", !matchingVariants.includes(vr)));
+          } else {
+            vRows.forEach(vr => vr.classList.add("hidden"));
+          }
+        } else if (exactSkuMatches.size > 0) {
+          if (exactSkuMatches.has(aid)) {
+            showArticle = true;
+            vRows.forEach(vr => vr.classList.remove("hidden"));
+          } else {
+            vRows.forEach(vr => vr.classList.add("hidden"));
+          }
+        } else {
+          const articleMatches =
+            (row.dataset.searchName || "").includes(query) ||
+            (row.dataset.searchSku || "").includes(query) ||
+            (row.dataset.searchBarcode || "").includes(query);
+          const matchingVariants = vRows.filter(vr =>
+            (vr.dataset.searchName || "").includes(query) ||
+            (vr.dataset.searchBarcode || "").includes(query)
+          );
+
+          if (articleMatches) {
+            showArticle = true;
+            vRows.forEach(vr => vr.classList.remove("hidden"));
+          } else if (matchingVariants.length > 0) {
+            showArticle = true;
+            vRows.forEach(vr => vr.classList.toggle("hidden", !matchingVariants.includes(vr)));
+          } else {
+            vRows.forEach(vr => vr.classList.add("hidden"));
+          }
+        }
+
+        row.classList.toggle("hidden", !showArticle);
+        if (showArticle) visibleArticles += 1;
+      });
+
+      if (noResultsRow) noResultsRow.classList.toggle("hidden", visibleArticles > 0);
+      if (countEl) {
+        countEl.textContent = `${visibleArticles} Ergebnisse für '${rawQuery.trim()}'`;
+        countEl.classList.remove("hidden");
+      }
+    }
+
     function initInventoryView() {
+      const searchInput = document.getElementById("inventory-search-input");
+      const clearBtn = document.getElementById("inventory-search-clear");
+      if (searchInput && !searchInput.dataset.initialized) {
+        searchInput.dataset.initialized = "true";
+        searchInput.addEventListener("input", (e) => {
+          filterInventoryRows(e.target.value);
+        });
+        searchInput.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            e.target.value = "";
+            filterInventoryRows("");
+          }
+        });
+      }
+      if (clearBtn && !clearBtn.dataset.initialized) {
+        clearBtn.dataset.initialized = "true";
+        clearBtn.addEventListener("click", () => {
+          if (searchInput) {
+            searchInput.value = "";
+            filterInventoryRows("");
+            searchInput.focus();
+          }
+        });
+      }
+
       const inputs = document.querySelectorAll(".inventory-input");
       inputs.forEach(input => {
         if (input.dataset.initialized) return;

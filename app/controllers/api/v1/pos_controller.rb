@@ -195,12 +195,38 @@ module Api
         raise "Order has no items" if items_payload.empty?
 
         payment_method = payload["payment_method"].presence || "cash"
-        voucher_amount = payload["voucher_amount"].to_f.round(2)
-        voucher_code = payload["voucher_code"].to_s.strip
+        vouchers_data = []
+        if payload["vouchers"].is_a?(Array)
+          payload["vouchers"].each do |entry|
+            next unless entry.is_a?(Hash)
+            amt = entry["amount"].to_s.tr(",", ".").to_f.round(2)
+            next unless amt > 0
+            vouchers_data << { code: entry["code"].to_s.strip, amount: amt }
+          end
+        end
+
+        if vouchers_data.any?
+          voucher_amount = vouchers_data.sum { |v| v[:amount] }.round(2)
+          voucher_code = vouchers_data.map { |v| v[:code] }.reject(&:blank?).join(", ")
+        else
+          voucher_amount = payload["voucher_amount"].to_f.round(2)
+          voucher_code = payload["voucher_code"].to_s.strip
+          if voucher_amount > 0
+            vouchers_data << { code: voucher_code, amount: voucher_amount }
+          end
+        end
+
         voucher_info = payload["voucher"].presence
         if voucher_info.blank? && (voucher_amount > 0 || voucher_code.present?)
           parts = []
-          parts << voucher_code if voucher_code.present?
+          if vouchers_data.size > 1
+            per_voucher = vouchers_data.map do |v|
+              v[:code].present? ? format("%s (CHF %.2f)", v[:code], v[:amount]) : format("Gutschein (CHF %.2f)", v[:amount])
+            end
+            parts << per_voucher.join(", ")
+          elsif voucher_code.present?
+            parts << voucher_code
+          end
           parts << format("Betrag: CHF %.2f", voucher_amount) if voucher_amount > 0
           voucher_info = parts.join(" - ")
         end
@@ -222,6 +248,14 @@ module Api
             created_at: occurred_at,
             updated_at: occurred_at
           )
+
+          vouchers_data.each do |v|
+            created_order.vouchers.create!(
+              code: v[:code].presence,
+              amount: v[:amount],
+              redeemed_at: occurred_at
+            )
+          end
 
           built_items = items_payload.map do |item_data|
             article = Article.includes(:tax_code).find(item_data["article_id"])
