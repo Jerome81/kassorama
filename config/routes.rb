@@ -38,6 +38,11 @@ Rails.application.routes.draw do
   resources :stock_additions, only: [:index, :create]
   resources :stock_transfers, only: [:index, :create]
   resources :stock_orders, only: [:index]
+  resources :article_orders, only: [:index] do
+    collection do
+      post :deactivate
+    end
+  end
   resources :inventories do
     member do
       post :update_line

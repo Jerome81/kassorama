@@ -64,7 +64,38 @@ class InventoriesController < ApplicationController
   end
 
   def complete
-    if @inventory.update(completed_at: Time.current)
+    if @inventory.completed_at.present?
+      redirect_to @inventory, notice: "Inventar ist bereits abgeschlossen."
+      return
+    end
+
+    success = false
+    ActiveRecord::Base.transaction do
+      @inventory.inventory_lines.where("quantity < 0").find_each do |line|
+        old_quantity = line.quantity.to_i
+        delta = 0 - old_quantity
+        line.quantity = 0
+        line.diff = (line.diff || 0) + delta
+        line.save!
+
+        stock = Stock.find_or_initialize_by(
+          article_id: line.article_id,
+          variant_id: line.variant_id,
+          location_id: line.location_id
+        )
+        if stock.new_record? || stock.quantity.to_i < 0
+          stock.quantity = 0
+          stock.save!
+        end
+      end
+
+      Stock.where("quantity < 0").update_all(quantity: 0)
+
+      success = @inventory.update(completed_at: Time.current)
+      raise ActiveRecord::Rollback unless success
+    end
+
+    if success
       redirect_to @inventory, notice: "Inventar als abgeschlossen markiert."
     else
       redirect_to @inventory, alert: "Inventar konnte nicht abgeschlossen werden."

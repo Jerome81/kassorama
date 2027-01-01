@@ -105,6 +105,7 @@
                  <%= link_to "Lieferanten", suppliers_path, class: "group flex items-center px-3 py-2 text-sm font-normal rounded-md text-white hover:text-[#FFD100] hover:bg-gray-700 #{'bg-gray-700 text-[#FFD100]' if request.path.include?(suppliers_path)}" %>
                  <%= link_to "MWSt Codes", tax_codes_path, class: "group flex items-center px-3 py-2 text-sm font-normal rounded-md text-white hover:text-[#FFD100] hover:bg-gray-700 #{'bg-gray-700 text-[#FFD100]' if request.path.include?(tax_codes_path)}" %>
                  <%= link_to "Artikel Statistik", article_stats_index_path, class: "group flex items-center px-3 py-2 text-sm font-normal rounded-md text-white hover:text-[#FFD100] hover:bg-gray-700 #{'bg-gray-700 text-[#FFD100]' if request.path.include?(article_stats_index_path)}" %>
+                 <%= link_to "Artikel bestellen", article_orders_path, class: "group flex items-center px-3 py-2 text-sm font-normal rounded-md text-white hover:text-[#FFD100] hover:bg-gray-700 #{'bg-gray-700 text-[#FFD100]' if request.path.include?(article_orders_path)}" %>
                  </div>
             </div>
             <% end %>
